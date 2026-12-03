@@ -1,0 +1,26 @@
+
+{
+  "name": "koshmarny-labirint",
+  "version": "2.0.0",
+  "description": "Кошмарный лабиринт 3D",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.koshmarnylabirint.game",
+    "productName": "Кошмарный лабиринт 3D",
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
