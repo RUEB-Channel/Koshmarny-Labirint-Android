@@ -1,0 +1,51 @@
+
+name: WINDOWS ONLY - Koshmarny Labirint 3D
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'windows/**'
+      - '.github/workflows/build-windows-v2.yml'
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Windows project
+        working-directory: windows
+        run: |
+          dir
+          if (!(Test-Path "package.json")) { throw "Windows package.json not found" }
+          if (!(Test-Path "main.js")) { throw "Windows main.js not found" }
+          if (!(Test-Path "index.html")) { throw "Windows index.html not found" }
+
+      - name: Install dependencies
+        working-directory: windows
+        run: npm install
+
+      - name: Build Windows EXE
+        working-directory: windows
+        run: npm run build-win
+
+      - name: Show build results
+        working-directory: windows
+        run: dir dist
+
+      - name: Upload Windows EXE files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Koshmarny-Labirint-3D-Windows-EXE
+          path: windows/dist/*.exe
+          if-no-files-found: error
