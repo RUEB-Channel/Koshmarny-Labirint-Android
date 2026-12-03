@@ -656,7 +656,7 @@ function update(dt){if((scene!=='game'&&scene!=='hall')||dead)return;abilityCdUI
  if(record&&!record.got&&Math.hypot(player.x-record.x,player.y-record.y)<.48){record.got=true;secrets++;setCount();showToast(level===3?'СЕКРЕТКА: ПРОГРАММКА «ТРИ МАСКИ ПРЯЧУТСЯ ОТ СВЕТА»':level===2?'СЕКРЕТКА НАЙДЕНА: ЗАПИСЬ №01':'СЕКРЕТКА НАЙДЕНА: ОБРЫВОК ДНЕВНИКА');tone(680,.22,'sine',.055,1040);}
  if(seal&&!seal.got&&Math.hypot(player.x-seal.x,player.y-seal.y)<.48){seal.got=true;secrets++;setCount();showToast('ТАЙНИК НАЙДЕН! ТЫ ПОЛУЧИЛ КОРОЛЕВСКУЮ ПЕЧАТЬ — СЕКРЕТ №02.');tone(740,.28,'triangle',.06,1320);}
  {const nearSD=secretDoor&&Math.hypot(player.x-secretDoor.ix,player.y-secretDoor.iy)<1.15,nearP=panelNear(),nearLv=leverNear();$('portalEnter').classList.toggle('hidden',!(nearSD||nearP||nearLv));if(nearLv){$('portalLabel').textContent='ПОТЯНУТЬ РЫЧАГ [E]';if(keys.e||keys.Enter){keys.e=false;keys.Enter=false;pullLever();}}if(nearP){const pp=theatre.panel;$('portalLabel').textContent=pp.hacking?'ВЗЛОМ '+Math.min(99,Math.round(pp.hack/3.2*100))+'%':'ОТКРЫТЬ ЗАМОК ВРУЧНУЮ [E]';if(!pp.hacking&&(keys.e||keys.Enter)){keys.e=false;keys.Enter=false;startPanelHack();}}if(nearSD){$('portalLabel').textContent='ТАЙНАЯ ДВЕРЬ • ВОЙТИ [E]';if(keys.e||keys.Enter){keys.e=false;keys.Enter=false;enterSecret();return;}}}
- if(boss){let dx=player.x-boss.x,dy=player.y-boss.y,d=Math.hypot(dx,dy)||1,sp=(bossRush?2.45:boss.speed)*((boss.slowUntil&&gnow()<boss.slowUntil)?.42:1);if(boss.stun>0)boss.stun=Math.max(0,boss.stun-dt);else{const bp=level===3?(bfsStep(boss.x,boss.y,player.x,player.y)||{x:player.x,y:player.y}):{x:player.x,y:player.y},bx=bp.x-boss.x,by=bp.y-boss.y,bd=Math.hypot(bx,by)||1;moveEntity(boss,bx/bd*sp*dt,by/bd*sp*dt);}if(d<.48&&gnow()>echoSafeUntil)die(boss.monsterType);}
+ if(boss){let dx=player.x-boss.x,dy=player.y-boss.y,d=Math.hypot(dx,dy)||1,sp=(bossRush?2.45:boss.speed)*((boss.slowUntil&&gnow()<boss.slowUntil)?.42:1);if(boss.stun>0)boss.stun=Math.max(0,boss.stun-dt);else{const bp=(level===3||bossPinned(dt))?(bfsStep(boss.x,boss.y,player.x,player.y)||{x:player.x,y:player.y}):{x:player.x,y:player.y},bx=bp.x-boss.x,by=bp.y-boss.y,bd=Math.hypot(bx,by)||1;moveEntity(boss,bx/bd*sp*dt,by/bd*sp*dt);}if(d<.48&&gnow()>echoSafeUntil)die(boss.monsterType);}
  for(let e of enemies){if(e.stun>0){e.stun=Math.max(0,e.stun-dt);continue;}let p=bfsStep(e.x,e.y,player.x,player.y)||{x:player.x,y:player.y},dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;moveEntity(e,dx/d*e.speed*dt,dy/d*e.speed*dt);if(d<.38&&gnow()>echoSafeUntil)die(e.monsterType);}
  if(exitOpen&&Math.hypot(player.x-exit.x,player.y-exit.y)<.68){if(level===2&&stage==='maze')startGardenEscape();else finishGame();}
 }
@@ -781,8 +781,8 @@ function stopScare(){cancelAnimationFrame(scareRaf);scareRaf=0;$('jumpscare3d').
 function startScare(type){
  stopScare();scareType=type||'monkey';scareDur=(type==='puppetBoss')?1800:1550;
  const dpr=Math.min(2,devicePixelRatio||1);scareCv.width=Math.floor(innerWidth*dpr);scareCv.height=Math.floor(innerHeight*dpr);sc.setTransform(dpr,0,0,dpr,0,0);
- $('jumpscare3d').classList.remove('hidden');scareStart=gnow();scareSound(scareType);
- const step=now=>{const t=now-scareStart;renderScare(t);if(t<scareDur)scareRaf=requestAnimationFrame(step);};scareRaf=requestAnimationFrame(step);
+ $('jumpscare3d').classList.remove('hidden');scareStart=PN();scareSound(scareType);
+ const step=()=>{const t=PN()-scareStart;renderScare(t);if(t<scareDur)scareRaf=requestAnimationFrame(step);};scareRaf=requestAnimationFrame(step);
 }
 function scareClaw(c,x,y,s,side,col,dark){ // large clawed hand reaching at the camera
  c.save();c.translate(x,y);c.scale(side,1);const g=c.createRadialGradient(0,0,s*.05,0,0,s*.5);g.addColorStop(0,col);g.addColorStop(1,dark);c.fillStyle=g;c.beginPath();c.ellipse(0,0,s*.3,s*.36,.2,0,Math.PI*2);c.fill();
@@ -827,7 +827,7 @@ function renderScare(t){
  if(t>pb&&rnd(40)>.9){const y=rnd(41)*h;c.drawImage(scareCv,0,y,w,h*.08,(rnd(42)-.5)*60,y,w,h*.08);}
  c.fillStyle='rgba(0,0,0,.14)';for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1.4);
  const vg=c.createRadialGradient(w/2,h/2,Math.min(w,h)*.3,w/2,h/2,Math.max(w,h)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.85)');c.fillStyle=vg;c.fillRect(0,0,w,h);
- if(t>pa+250&&t<scareDur-120){const fs=Math.max(20,Math.min(w*.06,54));c.font='900 '+fs+'px system-ui,Arial';c.textAlign='center';c.fillStyle=type==='knight'?'#f4d28a':type==='monkeyBoss'?'#ffb6c6':type==='knightBoss'?'#ffb2a0':'#fff';c.shadowColor=type==='knight'?'#e7a342':'#f00';c.shadowBlur=22;c.fillText($('jumpscare3d').dataset.caption||'',w/2+(Math.floor(t/90)%2?3:-3),h-Math.max(24,h*.07));}
+ if(t>pa+250&&t<scareDur-120){const fs=Math.max(20,Math.min(w*.06,54));c.font='900 '+fs+'px system-ui,Arial';c.textAlign='center';c.fillStyle=type==='knight'?'#f4d28a':type==='monkeyBoss'?'#ffb6c6':type==='knightBoss'?'#ffb2a0':'#fff';c.shadowColor=type==='knight'?'#e7a342':'#f00';c.shadowBlur=22;{const cap=$('jumpscare3d').dataset.caption||'',mw=c.measureText(cap).width;if(mw>w*.94)c.font='900 '+Math.floor(fs*w*.94/mw)+'px system-ui,Arial';}c.fillText($('jumpscare3d').dataset.caption||'',w/2+(Math.floor(t/90)%2?3:-3),h-Math.max(24,h*.07));}
  if(t>scareDur-140){c.fillStyle='rgba(0,0,0,'+Math.min(1,(t-(scareDur-140))/140)+')';c.fillRect(0,0,w,h);}
  c.restore();
 }
@@ -1341,7 +1341,7 @@ function renderPuppetScare(t){
  if(Math.abs(t-pb)<70){c.fillStyle='rgba(255,246,220,.85)';c.fillRect(0,0,w,h);}else if(t>pb&&rnd(30)>.82){c.fillStyle='rgba(255,15,40,.3)';c.fillRect(0,0,w,h);}
  c.fillStyle='rgba(0,0,0,.14)';for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1.4);
  const vg=c.createRadialGradient(w/2,h/2,Math.min(w,h)*.3,w/2,h/2,Math.max(w,h)*.75);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.85)');c.fillStyle=vg;c.fillRect(0,0,w,h);
- if(t>pa+250&&t<scareDur-120){const fs=Math.max(18,Math.min(w*.055,50));c.font='900 '+fs+'px system-ui,Arial';c.textAlign='center';c.fillStyle=boss?'#ffd98a':'#fff';c.shadowColor='#f00';c.shadowBlur=22;c.fillText($('jumpscare3d').dataset.caption||'',w/2+(Math.floor(t/90)%2?3:-3),h-Math.max(24,h*.07));}
+ if(t>pa+250&&t<scareDur-120){const fs=Math.max(18,Math.min(w*.055,50));c.font='900 '+fs+'px system-ui,Arial';c.textAlign='center';c.fillStyle=boss?'#ffd98a':'#fff';c.shadowColor='#f00';c.shadowBlur=22;{const cap=$('jumpscare3d').dataset.caption||'',mw=c.measureText(cap).width;if(mw>w*.94)c.font='900 '+Math.floor(fs*w*.94/mw)+'px system-ui,Arial';}c.fillText($('jumpscare3d').dataset.caption||'',w/2+(Math.floor(t/90)%2?3:-3),h-Math.max(24,h*.07));}
  if(t>scareDur-140){c.fillStyle='rgba(0,0,0,'+Math.min(1,(t-(scareDur-140))/140)+')';c.fillRect(0,0,w,h);}
  c.restore();
 }
@@ -1425,6 +1425,7 @@ function drawExtraSprite(sp,s){if(sp.kind==='watcher')return drawWatcher(sp,s,Ma
  if(k==='offPortal'){ctx.fillStyle='#08070d';ctx.beginPath();ctx.ellipse(0,s*.43,s*.31,s*.085,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#1c171d';R(-s*.3,s*.34,s*.6,s*.11);ctx.strokeStyle='#3d343b';ctx.lineWidth=Math.max(2,s*.018);ctx.strokeRect(-s*.3,s*.34,s*.6,s*.11);ctx.strokeStyle='#2f2a31';ctx.lineWidth=Math.max(4,s*.05);ctx.beginPath();ctx.ellipse(0,0,s*.28,s*.48,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#050408';ctx.beginPath();ctx.ellipse(0,0,s*.23,s*.42,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#4b424a';ctx.lineWidth=Math.max(1.5,s*.01);ctx.beginPath();ctx.moveTo(-s*.1,-s*.4);ctx.lineTo(-s*.03,-s*.2);ctx.lineTo(-s*.12,-s*.05);ctx.lineTo(-s*.05,s*.15);ctx.moveTo(s*.14,-s*.3);ctx.lineTo(s*.06,-s*.12);ctx.lineTo(s*.12,s*.08);ctx.stroke();ctx.fillStyle='#6a5f69';ctx.font='bold '+Math.max(11,s*.1)+'px Arial';ctx.textAlign='center';ctx.fillText('ОТКЛЮЧЁН',0,s*.62);return true;}
  return false;}
 
+function bossPinned(dt){const b=boss;if(b._bf>0){b._bf-=dt;return true;}b._bt=(b._bt||0)+dt;if(b._bt>=1.2){const px=b._px===undefined?1e9:b._px,py=b._py===undefined?1e9:b._py,mv=Math.hypot(b.x-px,b.y-py);b._px=b.x;b._py=b.y;b._bt=0;if(mv<.35&&Math.hypot(player.x-b.x,player.y-b.y)>1.2){b._bf=2.5;return true;}}return false;}
 function bfsStep(sx,sy,tx,ty){let sx0=Math.floor(sx),sy0=Math.floor(sy),tx0=Math.floor(tx),ty0=Math.floor(ty),q=[[sx0,sy0]],seen=new Map([[sx0+','+sy0,null]]),dirs=[[1,0],[-1,0],[0,1],[0,-1]];for(let i=0;i<q.length&&i<grid.length*grid[0].length;i++){let [x,y]=q[i];if(x===tx0&&y===ty0)break;for(let [dx,dy] of dirs){let nx=x+dx,ny=y+dy,k=nx+','+ny;if(ny>=0&&ny<grid.length&&nx>=0&&nx<grid[0].length&&grid[ny][nx]!=='#'&&grid[ny][nx]!=='B'&&grid[ny][nx]!=='D'&&grid[ny][nx]!=='R'&&grid[ny][nx]!=='O'&&grid[ny][nx]!=='T'&&grid[ny][nx]!=='P'&&grid[ny][nx]!=='F'&&!seen.has(k)){seen.set(k,x+','+y);q.push([nx,ny]);}}}let k=tx0+','+ty0;if(!seen.has(k))return null;let prev=seen.get(k);while(prev&&prev!==sx0+','+sy0){k=prev;prev=seen.get(k);}let [x,y]=k.split(',').map(Number);return{x:x+.5,y:y+.5};}
 menuStart();
 </script><script>/* v1.3 runtime guard */document.addEventListener("contextmenu",e=>e.preventDefault());document.addEventListener("touchmove",e=>{if(deviceMode==="mobile")e.preventDefault();},{passive:false});</script><!-- v1.3 update: monster sprite family adapted from the supplied 2D v2.5 reference. -->
