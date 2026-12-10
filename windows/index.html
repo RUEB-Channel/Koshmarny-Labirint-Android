@@ -1357,8 +1357,8 @@ $('rpBack').addEventListener('click',openReplay);
 $('rpGo').addEventListener('click',startReplay);
 
 $('abilitySwitch').addEventListener('click',switchAbility);$('abilityUse').addEventListener('click',useAbility);$('bierceGet').addEventListener('click',interactBierce);
-$('chooseMobile').addEventListener('click',()=>{deviceMode='mobile';document.body.classList.add('mobile-mode');document.body.classList.remove('pc-mode');$('deviceSelect').classList.add('hidden');$('controls').classList.remove('hidden');audio();startMenuMusic();requestLandscape();});
-$('choosePC').addEventListener('click',()=>{deviceMode='pc';document.body.classList.add('pc-mode');document.body.classList.remove('mobile-mode');$('deviceSelect').classList.add('hidden');$('controls').classList.add('hidden');audio();startMenuMusic();if(innerHeight>innerWidth||navigator.maxTouchPoints>0)requestLandscape();});
+function chooseDevice(mode){if(deviceMode)return;deviceMode=mode;document.body.classList.toggle('mobile-mode',mode==='mobile');document.body.classList.toggle('pc-mode',mode==='pc');$('deviceSelect').classList.add('hidden');$('controls').classList.toggle('hidden',mode!=='mobile');audio();startMenuMusic();if(mode==='mobile'||innerHeight>innerWidth||navigator.maxTouchPoints>0)requestLandscape();}
+for(const [id,mode] of [['chooseMobile','mobile'],['choosePC','pc']]){const button=$(id);button.addEventListener('pointerdown',()=>chooseDevice(mode));button.addEventListener('click',()=>chooseDevice(mode));}
 $('start1').addEventListener('click',()=>{audio();startMenuMusic();enterHall();});
 $('settingsButton').addEventListener('click',()=>{$('settingsPanel').classList.remove('hidden');});
 $('closeSettings').addEventListener('click',()=>{$('settingsPanel').classList.add('hidden');});
