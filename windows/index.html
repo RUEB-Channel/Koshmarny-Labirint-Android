@@ -1,12 +1,16 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Кошмарный лабиринт 3D 2.0</title>
+<title>Кошмарный лабиринт 3D 3.0</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05050a;color:#fff;font-family:system-ui,Arial;touch-action:none}
-#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+#glView{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:auto;filter:saturate(.82) contrast(1.12)}
+#webglError{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:#08060a;color:#fff;text-align:center;font-weight:800}
+#webglError.hidden{display:none}
 #hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;text-shadow:0 2px 6px #000;font-weight:900;font-size:13px}
 .pill{background:#080912bd;border:1px solid #6c657b88;border-radius:12px;padding:8px 11px;backdrop-filter:blur(5px)}
 #objective{position:absolute;top:55px;left:50%;transform:translateX(-50%);background:#080912c9;padding:8px 12px;border-radius:10px;text-align:center;font-size:12px;font-weight:800;max-width:90%;pointer-events:none}
+#mainBeacon{position:absolute;z-index:3;top:50%;left:50%;transform:translate(-50%,-50%);padding:7px 10px;border:1px solid #ffdc72;border-radius:10px;background:#120d10df;color:#ffe7a0;font-size:11px;font-weight:900;pointer-events:none;text-shadow:0 0 10px #ffbd45}
+#mainBeacon.hidden{display:none!important}
 #toast{z-index:20;position:absolute;left:50%;bottom:22%;transform:translateX(-50%);background:#090811df;border:1px solid #a68bd0;border-radius:12px;padding:10px 14px;max-width:88%;text-align:center;font-weight:800;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
 #menu,#end{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,#34203d,#090811 65%,#020207);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:5}
 h1{font-size:clamp(28px,7vw,54px);line-height:1.05;margin:0 0 12px;color:#ead8ff;text-shadow:0 0 22px #8f45bd}
@@ -334,10 +338,14 @@ html body #menu .menu-subtitle{font-size:clamp(13px,1.4vw,17px)!important}
 #deviceSelect .device-card .menu-button{display:block;margin:8px auto!important;width:min(320px,100%)!important;min-height:46px;box-sizing:border-box;white-space:nowrap;left:auto!important;right:auto!important;transform:none!important;align-self:center}
 @media (max-height:420px){#deviceSelect .device-card{padding:12px 18px}#deviceSelect .device-card h1{font-size:24px;margin:4px 0}#deviceSelect .device-card .menu-button{min-height:38px;margin:5px auto!important}.device-hint{min-height:0;margin-top:4px}}
 body.pc-mode #rotateNotice,body.pc-mode #orientationWarning{display:none!important}
+#jumpscare3d{z-index:1000;background:transparent!important;animation:none!important;display:flex}
+#jumpscare3d.hidden{display:none!important}
+.scare-caption{position:absolute;left:5vw;right:5vw;bottom:7vh;text-align:center;color:#fff;font-size:clamp(20px,5vw,46px);font-weight:1000;letter-spacing:.08em;text-shadow:0 0 12px #f00,0 0 28px #f03}
 </style></head><body>
-<canvas id="view"></canvas>
+<canvas id="glView" aria-label="Игровой 3D-мир"></canvas>
+<div id="webglError" class="hidden">Для запуска 3D-версии требуется поддержка WebGL.</div>
 <div id="hud" class="hidden"><div class="pill" id="levelLabel">УРОВЕНЬ 1</div><div class="pill" id="count">КЛЮЧИ 0/10</div></div>
-<div id="objective" class="hidden">СОБЕРИ 10 ЗАВОДНЫХ КЛЮЧЕЙ</div><canvas id="map" width="112" height="112" class="hidden tablet-closed"></canvas><button id="tabletToggle" class="hidden" type="button" aria-expanded="false">ПЛАНШЕТ ▴</button>
+<div id="objective" class="hidden">СОБЕРИ 10 ЗАВОДНЫХ КЛЮЧЕЙ</div><div id="mainBeacon" class="hidden"></div><canvas id="map" width="112" height="112" class="hidden tablet-closed"></canvas><button id="tabletToggle" class="hidden" type="button" aria-expanded="false">ПЛАНШЕТ ▴</button>
 <div id="toast"></div>
 <div id="portalEnter" class="hidden"><span id="portalLabel">ВОЙТИ В ПОРТАЛ</span></div>
 <div id="settingsPanel" class="hidden"><div class="panel"><div class="menu-kicker">СИСТЕМА</div><h1 style="font-size:30px">НАСТРОЙКИ</h1><p>Раздел ещё в разработке.</p><button id="closeSettings" class="menu-button">ЗАКРЫТЬ</button></div></div>
@@ -355,7 +363,7 @@ body.pc-mode #rotateNotice,body.pc-mode #orientationWarning{display:none!importa
  <div id="abilityInfo">СПОСОБНОСТЬ: ЭХО</div>
  <button id="abilitySwitch">СМЕНИТЬ</button><button id="abilityUse">ЭХО</button>
 </div>
-<button id="bierceGet" class="hidden" type="button">ПОЛУЧИТЬ СПОСОБНОСТЬ У БИРС</button>
+<button id="bierceGet" class="hidden" type="button">ПОЛУЧИТЬ СПОСОБНОСТЬ У МАРЫ</button>
 <div id="cutscene" class="hidden"><canvas id="cineCv"></canvas><div class="cutscene-shade"></div><div class="dialogue">
  <div id="dialogueName">НЕИЗВЕСТНЫЙ</div><p id="dialogueText"></p>
  <div class="dialogue-actions"><button id="dialogueNext">ДАЛЕЕ</button><button id="dialogueSkip">ПРОПУСТИТЬ</button></div>
@@ -378,7 +386,7 @@ body.pc-mode #rotateNotice,body.pc-mode #orientationWarning{display:none!importa
       <button id="settingsButton" class="menu-button">Настройки</button>
       <button id="exitButton" class="menu-button">Выйти</button>
     </div>
-    <div class="menu-footer">3D v1.7 • НЕ ВОЗВРАЩАЙСЯ ОДИН</div>
+    <div class="menu-footer">3D v3.0 • НЕ ВОЗВРАЩАЙСЯ ОДИН</div>
   </div>
   <canvas id="menuCanvas" aria-hidden="true"></canvas><div id="menuName"></div>
   <div class="menu-vignette"></div>
@@ -390,8 +398,10 @@ body.pc-mode #rotateNotice,body.pc-mode #orientationWarning{display:none!importa
   <div class="rp-actions"><button id="rpBack" class="rp-btn" type="button">К УРОВНЯМ</button><button id="rpGo" class="rp-btn primary" type="button">НАЧАТЬ</button></div></div>
  <div id="rpMsg0" class="rp-msg"></div>
 </div>
-<div id="jumpscare3d" class="hidden" aria-hidden="true"><canvas id="scareCanvas"></canvas></div>
+<div id="jumpscare3d" class="hidden" aria-hidden="true"><div class="scare-caption"></div></div>
 <div id="end" class="hidden"><h1 id="endTitle">ПОБЕГ ЗАВЕРШЁН</h1><p id="endText">Ты выбрался из кошмара.</p><button id="backMenu">ВЕРНУТЬСЯ В ЗАЛ</button><button id="retry">ИГРАТЬ ЕЩЁ РАЗ</button></div>
+<script src="./three.bundle.js"></script>
+<script src="./three-renderer.js"></script>
 <script>
 const BOSS_MUSIC_SRC='';
 const HALL=[
@@ -428,13 +438,147 @@ const HILL_DECOR=[{x:8.5,y:7.5,kind:'fountain'},{x:7.5,y:3.5,kind:'statue'},{x:9
  {x:4.5,y:4.5,kind:'roses'},{x:12.5,y:4.5,kind:'roses'},{x:4.5,y:12.5,kind:'roses'},{x:12.5,y:12.5,kind:'roses'},{x:6.5,y:10.5,kind:'roses'},{x:10.5,y:10.5,kind:'roses'},{x:8.5,y:5.5,kind:'roses'}];
 const HILL_RUNES=[[4.5,2.5],[12.5,2.5],[1.5,3.5],[15.5,5.5],[6.5,7.5],[3.5,10.5],[13.5,10.5],[2.5,14.5],[14.5,14.5],[1.5,5.5]];
 const SECRET=['#######','#.....#','#.....#','#.....#','#.....#','#.....#','###.###'];
-const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d'),mapCanvas=$('map'),mapCtx=mapCanvas.getContext('2d');
+const $=id=>document.getElementById(id),glCanvas=$('glView'),canvas=glCanvas,mapCanvas=$('map'),mapCtx=mapCanvas.getContext('2d');
 let W=innerWidth,H=innerHeight,scene='menu',level=1,grid=[],player={x:1.5,y:1.5,a:Math.PI/2},items=[],enemies=[],boss=null,main=null,exit={x:1.5,y:1.5},exitOpen=false,got=0,stage='maze',hillGot=0,keys={},joy={x:0,y:0},sprinting=false,dragLook=false,lastTouchX=0,lastTouchY=0,targetAngle=Math.PI/2,last=0,raf=0,toastTimer=0,dead=false,bossRush=false,angleFov=1.12,depth=[];
 let deviceMode='',stickPointerId=null,lookPointerId=null,sprintPointerId=null,ability='echo',echoUnlocked=false,echoUntil=0,echoCooldown=0,magnetUntil=0,magnetCooldown=0,echoSafeUntil=0,tabletOpen=false,introPlayed=false,cutsceneLines=[],cutsceneIndex=0,cutsceneDone=null,magnetUnlocked=false,level1Complete=false,cameraPitch=0,hillHintAt=0,gateT=0,gateOpening=false,secretDoor=null,record=null,seal=null,secretTaken=false,secrets=0,mazeBackup=null,echoPulseStart=0,bossWave=false,orientationRequested=false,level2Complete=false,lightUnlocked=false,level3Complete=false,lightCooldown=0,lightPulseStart=0,replayMode=false,equipped=[],runStart=0,theatre=null,intro3=false,stats={};
 let audioCtx=null,stageTimer=null,menuTimer=null,stageName='',stageStep=0,bossAudio=null;
 function loadProgress(){try{const g=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};const done=g('kl_l1')==='1';level1Complete=done;echoUnlocked=g('kl_echo')==='1';magnetUnlocked=done&&g('kl_magnet_bierce')==='1';level2Complete=magnetUnlocked&&g('kl_l2')==='1';lightUnlocked=level2Complete&&g('kl_light')==='1';level3Complete=lightUnlocked&&g('kl_l3')==='1';try{stats=JSON.parse(g('kl_stats')||'{}')||{};}catch(e){stats={};}if(!magnetUnlocked)ability='echo';refreshAbilityUI();}catch(e){level1Complete=false;echoUnlocked=false;magnetUnlocked=false;level2Complete=false;lightUnlocked=false;level3Complete=false;ability='echo';}}
 loadProgress();
-function resize(){W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*devicePixelRatio);canvas.height=Math.floor(H*devicePixelRatio);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);}
+function resize(){W=innerWidth;H=innerHeight;canvas.style.width=W+'px';canvas.style.height=H+'px';glResize();}
+/* ===== v3.0 REAL 3D: WebGL depth renderer ===== */
+const gl=glCanvas.getContext('webgl',{antialias:true,alpha:false});
+let glReady=false,glProgram=null,glBuffer=null,glLocations=null;
+function glCompile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}
+function glInit(){
+ if(!gl)throw new Error('WebGL не поддерживается этим устройством или отключён.');
+ const vs=`attribute vec3 p;attribute vec3 c;attribute vec3 n;uniform mat4 vp;varying vec3 vc;varying vec3 wp;varying vec3 vn;void main(){wp=p;vc=c;vn=n;gl_Position=vp*vec4(p,1.0);}`;
+ const fs=`precision mediump float;varying vec3 vc;varying vec3 wp;varying vec3 vn;uniform vec3 cam;uniform vec3 forward;uniform float fogNear;uniform float fogFar;uniform float time;uniform float pulse;void main(){vec3 normal=normalize(vn);vec3 sun=normalize(vec3(-.35,.86,.38));float diffuse=max(dot(normal,sun),0.0);vec3 delta=wp-cam;float dist=length(delta);float cone=max(dot(normalize(delta),normalize(forward)),0.0);float beam=pow(cone,7.0)*max(0.0,1.0-dist/8.0);float flicker=.88+.12*sin(time*13.0)+.05*sin(time*31.0);vec3 lit=vc*(.30+diffuse*.42+beam*(1.0+pulse*1.8)*flicker);float fog=smoothstep(fogNear,fogFar,dist);gl_FragColor=vec4(mix(lit,vec3(.012,.009,.018),fog),1.0);}`;
+ glProgram=gl.createProgram();gl.attachShader(glProgram,glCompile(gl.VERTEX_SHADER,vs));gl.attachShader(glProgram,glCompile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(glProgram);if(!gl.getProgramParameter(glProgram,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(glProgram));glLocations={vp:gl.getUniformLocation(glProgram,'vp'),cam:gl.getUniformLocation(glProgram,'cam'),forward:gl.getUniformLocation(glProgram,'forward'),fogNear:gl.getUniformLocation(glProgram,'fogNear'),fogFar:gl.getUniformLocation(glProgram,'fogFar'),time:gl.getUniformLocation(glProgram,'time'),pulse:gl.getUniformLocation(glProgram,'pulse'),p:gl.getAttribLocation(glProgram,'p'),c:gl.getAttribLocation(glProgram,'c'),n:gl.getAttribLocation(glProgram,'n')};glBuffer=gl.createBuffer();gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);glReady=true;
+}
+function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far);return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0];}
+function normalize(a){const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];}
+function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];}
+function lookAt(eye,target,pitch){const z=normalize([eye[0]-target[0],eye[1]-target[1],eye[2]-target[2]]),x=normalize(cross([0,1,0],z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1];}
+function dot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function multiply(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];}return o;}
+function glResize(){if(!gl)return;const d=Math.min(2,devicePixelRatio||1),w=Math.max(1,Math.floor(innerWidth*d)),h=Math.max(1,Math.floor(innerHeight*d));if(glCanvas.width!==w||glCanvas.height!==h){glCanvas.width=w;glCanvas.height=h;}gl.viewport(0,0,w,h);}
+function glPut(v,p,c,n){v.push(p[0],p[1],p[2],c[0],c[1],c[2],n[0],n[1],n[2]);}
+function glTri(v,a,b,c,color){const n=normalize(cross([b[0]-a[0],b[1]-a[1],b[2]-a[2]],[c[0]-a[0],c[1]-a[1],c[2]-a[2]]));glPut(v,a,color,n);glPut(v,b,color,n);glPut(v,c,color,n);}
+function glQuad(v,a,b,c,d,color){glTri(v,a,b,c,color);glTri(v,a,c,d,color);}
+function glRing(v,x,y,z,r,width,color,segments=40){for(let q=0;q<segments;q++){const a=q*Math.PI*2/segments,b=(q+1)*Math.PI*2/segments,point=(angle,rad)=>[x+Math.cos(angle)*rad,y,z+Math.sin(angle)*rad];glQuad(v,point(a,r-width/2),point(b,r-width/2),point(b,r+width/2),point(a,r+width/2),color);}}
+function glBox(v,x,y,z,sx,sy,sz,color){
+ const x0=x-sx/2,x1=x+sx/2,y0=y-sy/2,y1=y+sy/2,z0=z-sz/2,z1=z+sz/2;
+ glQuad(v,[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[x1,y0,z0],color);
+ glQuad(v,[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[x0,y0,z1],color);
+ glQuad(v,[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[x0,y0,z0],color);
+ glQuad(v,[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],color);
+ glQuad(v,[x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],color.map(q=>q*1.12));
+ glQuad(v,[x0,y0,z1],[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],color.map(q=>q*.62));
+}
+function glSphere(v,x,y,z,rx,ry,rz,color,segments=10,rings=7){
+ for(let r=0;r<rings;r++){const p0=-Math.PI/2+Math.PI*r/rings,p1=-Math.PI/2+Math.PI*(r+1)/rings;
+  for(let s=0;s<segments;s++){const a=s*2*Math.PI/segments,b=(s+1)*2*Math.PI/segments,point=(p,t)=>[x+rx*Math.cos(p)*Math.cos(t),y+ry*Math.sin(p),z+rz*Math.cos(p)*Math.sin(t)];glQuad(v,point(p0,a),point(p1,a),point(p1,b),point(p0,b),color);}
+ }
+}
+function glCylinder(v,x,z,y0,y1,r0,r1,color,segments=9){
+ for(let i=0;i<segments;i++){const a=i*2*Math.PI/segments,b=(i+1)*2*Math.PI/segments;
+  const ba=[x+Math.cos(a)*r0,y0,z+Math.sin(a)*r0],bb=[x+Math.cos(b)*r0,y0,z+Math.sin(b)*r0];
+  if(r1>0){const ta=[x+Math.cos(a)*r1,y1,z+Math.sin(a)*r1],tb=[x+Math.cos(b)*r1,y1,z+Math.sin(b)*r1];glQuad(v,ba,ta,tb,bb,color);}
+  else glTri(v,ba,[x,y1,z],bb,color);
+ }
+}
+function glOcta(v,x,y,z,r,color,spin=0){
+ const pts=[];for(let i=0;i<4;i++){const a=spin+i*Math.PI/2;pts.push([x+Math.cos(a)*r,y,z+Math.sin(a)*r]);}
+ const top=[x,y+r*1.55,z],bot=[x,y-r*1.55,z];for(let i=0;i<4;i++){const j=(i+1)%4;glTri(v,top,pts[i],pts[j],color);glTri(v,bot,pts[j],pts[i],color.map(q=>q*.58));}
+}
+function glAddWall(v,x,z,col,symbol){
+ if(symbol==='F'){for(let q=0;q<5;q++)glBox(v,x+.12+q*.19,1.05,z+.5,.045,2.1,.09,[.20,.22,.28]);glBox(v,x+.5,2.05,z+.5,1,.11,.14,[.27,.28,.33]);glBox(v,x+.5,.12,z+.5,1,.12,.14,[.27,.28,.33]);return;}
+ if(symbol==='G'){const h=2.1*(1-(gateT||0));for(let q=0;q<6;q++)glBox(v,x+.08+q*.17,h/2,z+.5,.075,h,.11,[.48,.36,.15]);if(h>.05){glBox(v,x+.5,h*.25,z+.5,1,.12,.12,[.63,.47,.19]);glBox(v,x+.5,h*.7,z+.5,1,.09,.11,[.63,.47,.19]);}return;}
+ const c=symbol==='D'?[.24,.17,.13]:symbol==='R'?[.23,.14,.26]:col;glBox(v,x+.5,1.2,z+.5,.99,2.4,.99,c);
+ if(symbol==='D'){glBox(v,x+.5,1.2,z+.015,.72,2.08,.06,[.38,.22,.12]);glBox(v,x+.5,2.15,z+.015,.78,.09,.07,[.68,.46,.20]);glSphere(v,x+.77,1.1,z-.02,.055,.055,.04,[.95,.68,.22],7,5);}
+}
+function glAddMonster(v,x,z,kind,scale=1){
+ const type=String(kind||'').toLowerCase(),knight=type.includes('knight'),puppet=type.includes('puppet'),boss=type.includes('boss'),s=scale*(boss?1.35:1),body=knight?[.34,.40,.48]:puppet?[.38,.18,.23]:[.30,.16,.20];
+ glBox(v,x,.58*s,z,.34*s,.78*s,.25*s,knight?[.23,.28,.34]:body);
+ glSphere(v,x,.98*s,z,.24*s,.25*s,.22*s,knight?[.42,.48,.54]:puppet?[.62,.35,.32]:[.48,.27,.25],10,7);
+ for(const side of [-1,1]){
+  glSphere(v,x+side*.095*s,1.02*s,z-.19*s,.045*s,.032*s,.025*s,[1,.03,.05],7,5);
+  glCylinder(v,x+side*.25*s,z,.2*s,.78*s,.065*s,.045*s,body,7);
+  glCylinder(v,x+side*.12*s,z,.02*s,.32*s,.07*s,.055*s,knight?[.18,.21,.26]:[.17,.09,.12],7);
+  if(boss)glCylinder(v,x+side*.14*s,z,1.13*s,1.55*s,.055*s,0,[.28,.08,.10],7);
+ }
+ glBox(v,x,.72*s,z-.19*s,.18*s,.045*s,.04*s,[.06,.02,.025]);
+}
+function glAddModel(v,o){
+ if(!o||!Number.isFinite(o.x)||!Number.isFinite(o.y))return;
+ const x=o.x,z=o.y,k=o.kind||'',t=performance.now()/1000;
+ if(['enemy','boss','watcher','bierce','monkey','knight'].includes(k)){glAddMonster(v,x,z,o.monsterType||k,k==='boss'||String(o.monsterType||'').toLowerCase().includes('boss')?1.5:1);return;}
+ if(['collect','main','tKey','secretShard','token','glyph','seal','record','cBonus'].includes(k)){const col=k==='main'||k==='cBonus'?[1,.72,.22]:k==='secretShard'||k==='record'?[.72,.35,1]:[.3,.85,1];glOcta(v,x,.72+.08*Math.sin(t*3+x),z,.19,col,t*1.5);return;}
+ if(k==='tree'){glCylinder(v,x,z,0,.7,.09,.06,[.25,.13,.08],7);glCylinder(v,x,z,.55,1.8,.72,0,[.07,.23,.12],8);glCylinder(v,x,z,.95,2.25,.53,0,[.09,.31,.16],8);return;}
+ if(['lamp','torch','cTorch','cBrazier'].includes(k)){glCylinder(v,x,z,0,.9,.045,.04,[.24,.18,.14],7);glSphere(v,x,.98,z,.11,.15,.11,[1,.35,.08],8,6);return;}
+ if(k==='statue'){glBox(v,x,.75,z,.34,.45,.28,[.35,.39,.45]);glSphere(v,x,1.18,z,.14,.2,.13,[.48,.51,.56],8,6);return;}
+ if(k==='fountain'){glCylinder(v,x,z,0,.25,.5,.5,[.22,.31,.38],12);glCylinder(v,x,z,.25,.35,.37,.37,[.12,.33,.46],12);glCylinder(v,x,z,.35,.8,.065,.05,[.45,.52,.57],8);return;}
+ if(k==='roses'){glSphere(v,x,.18,z,.38,.16,.38,[.08,.22,.10],8,5);for(let q=0;q<5;q++)glSphere(v,x+Math.sin(q*2.4)*.23,.28,z+Math.cos(q*2.4)*.23,.07,.07,.07,[.62,.05,.15],7,5);return;}
+ if(k==='pillar'){glCylinder(v,x,z,0,2.2,.23,.16,[.28,.23,.29],8);return;}
+ if(k==='tBear'||k==='hangDoll'){glSphere(v,x,.58,z,.25,.32,.2,k==='tBear'?[.38,.22,.12]:[.25,.12,.17]);glSphere(v,x,.96,z,.20,.19,.18,[.38,.22,.12]);for(const side of [-1,1]){glSphere(v,x+side*.12,1.08,z,.07,.07,.07,[.38,.22,.12],7,5);glSphere(v,x+side*.07,.98,z-.16,.025,.025,.02,[1,.02,.04],6,4);glCylinder(v,x+side*.28,z,.28,.7,.07,.05,[.38,.22,.12],7);}return;}
+ if(k==='tBlocks'){const colors=[[.72,.17,.18],[.15,.42,.76],[.85,.64,.12]];for(let q=0;q<3;q++)glBox(v,x+(q-1)*.19,.25+(q===2?.18:0),z,.17,.18,.17,colors[(q+(o.v||0))%3]);return;}
+ if(k==='tBalloon'){for(let q=0;q<3;q++){const px=x+(q-1)*.22,py=1.35+Math.abs(q-1)*.08+.05*Math.sin(t*2+q);glCylinder(v,px,z,.28,py-.10,.008,.006,[.42,.39,.39],5);glSphere(v,px,py,z,.12,.16,.11,[[.75,.15,.22],[.18,.38,.75],[.8,.66,.17]][(q+(o.v||0))%3],8,6);}return;}
+ if(k==='tHorse'){glBox(v,x,.58,z,.5,.23,.2,[.42,.25,.12]);glSphere(v,x+.24,.77,z,.12,.14,.12,[.50,.31,.15],8,5);for(const side of [-1,1])glCylinder(v,x+side*.15,z+side*.06,.08,.54,.035,.025,[.28,.16,.10],6);glSphere(v,x+.31,.81,z-.09,.02,.02,.02,[1,.02,.03],6,4);return;}
+ if(k==='tSign'){glBox(v,x,.96,z,.9,.5,.08,[.58,.08,.30]);glBox(v,x,1.25,z,.08,.65,.08,[.25,.17,.13]);return;}
+ if(k==='cArmor'){glBox(v,x,.8,z,.45,.8,.32,[.40,.45,.54]);glSphere(v,x,1.38,z,.18,.2,.17,[.52,.57,.66]);glBox(v,x,1.25,z-.15,.32,.08,.04,[.05,.03,.04]);glCylinder(v,x+.30,z,.1,1.0,.035,.015,[.6,.6,.66],7);return;}
+ if(k==='cBanner'){const cloth=[[.62,.10,.17],[.12,.22,.54],[.38,.12,.44]][(o.v||0)%3];glBox(v,x,1.55,z,.42,.75,.035,cloth);glCylinder(v,x,z,.35,2.05,.025,.02,[.48,.36,.19],6);return;}
+ if(k==='cChand'||k==='chandelier'){glCylinder(v,x,z,1.55,2.3,.025,.02,[.48,.36,.19],7);glCylinder(v,x,z,1.52,1.62,.35,.32,[.55,.40,.20],10);for(let q=0;q<5;q++){const a=q*Math.PI*2/5;glSphere(v,x+Math.cos(a)*.26,1.42,z+Math.sin(a)*.26,.07,.12,.07,[1,.42,.10],7,5);}return;}
+ if(k==='spot'){glSphere(v,x,2.25,z,.13,.09,.13,[.84,.64,.35],8,5);return;}
+ if(['portal','sealedPortal','offPortal','exit','lockedExit','secretDoor','cHole'].includes(k)){const hue=k==='portal'?[.46,.2,.84]:[.20,.18,.24];for(let q=0;q<20;q++){const a=q*Math.PI*2/20;glSphere(v,x+Math.cos(a)*.42,.95+Math.sin(a)*.85,z,.065,.065,.08,hue,6,4);}glBox(v,x,.05,z,.95,.1,.24,[.19,.15,.23]);return;}
+ if(k==='door'){glBox(v,x,1,z,.9,2,.12,[.31,.2,.13]);glBox(v,x,2.03,z,.98,.12,.16,[.60,.41,.18]);return;}
+ if(k==='cLever'){glCylinder(v,x,z,.15,.85,.10,.08,[.32,.27,.22],8);glCylinder(v,x,z,.8,1.15,.06,.02,[.76,.54,.2],7);return;}
+ if(k==='mech'||k==='panel'){glBox(v,x,.75,z,.8,1.45,.22,o.on?[.36,.18,.4]:[.18,.2,.25]);glSphere(v,x,.9,z-.15,.13,.13,.08,o.on?[.72,.28,1]:[.23,.27,.32],8,5);return;}
+ if(k==='seat'){glBox(v,x,.45,z,.8,.75,.7,[.30,.06,.11]);return;}
+}
+function renderReal3D(){
+ if(!glReady)return;
+ glResize();gl.clearColor(.015,.012,.022,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(glProgram);
+ const eye=[player.x,1.55,player.y],target=[player.x+Math.cos(player.a)*Math.cos(cameraPitch),1.55-Math.sin(cameraPitch),player.y+Math.sin(player.a)*Math.cos(cameraPitch)],view=lookAt(eye,target,cameraPitch),proj=perspective(Math.PI/3,glCanvas.width/glCanvas.height,.06,40),vp=multiply(proj,view),dir=[Math.cos(player.a)*Math.cos(cameraPitch),-Math.sin(cameraPitch),Math.sin(player.a)*Math.cos(cameraPitch)];
+ gl.uniformMatrix4fv(glLocations.vp,false,new Float32Array(vp));gl.uniform3fv(glLocations.cam,new Float32Array(eye));gl.uniform3fv(glLocations.forward,new Float32Array(dir));gl.uniform1f(glLocations.time,performance.now()/1000);gl.uniform1f(glLocations.pulse,lightPulseStart&&gnow()-lightPulseStart<950?1-Math.max(0,gnow()-lightPulseStart)/950:0);gl.uniform1f(glLocations.fogNear,level===3?3.5:4.5);gl.uniform1f(glLocations.fogFar,level===3?13:15);
+ const v=[],wall=level===3?[.25,.12,.10]:level===2?[.23,.26,.30]:stage==='hill'?[.12,.27,.15]:[.28,.19,.31],floor=stage==='hill'?[.10,.23,.12]:level===3?[.12,.075,.065]:level===2?[.10,.11,.14]:[.15,.12,.17];
+ for(let y=0;y<grid.length;y++)for(let x=0;x<grid[y].length;x++){const c=grid[y][x];if(c==='#'||c==='F'||c==='D'||c==='R'||c==='G'&&gateT<1)glAddWall(v,x,y,wall,c);}
+ for(let y=0;y<grid.length;y++)for(let x=0;x<grid[y].length;x++){const shade=(x+y)%2?.88:1;glQuad(v,[x,0,y],[x,0,y+1],[x+1,0,y+1],[x+1,0,y],floor.map(q=>q*shade));}
+ const width=grid.reduce((m,row)=>Math.max(m,row.length),0),height=grid.length;
+ glQuad(v,[0,2.4,0],[0,2.4,height],[width,2.4,height],[width,2.4,0],[.075,.035,.05]);
+ if(stage==='hill'){for(const d of HILL_DECOR)glAddModel(v,d);for(const p of HILL_RUNES)glAddModel(v,{x:p[0],y:p[1],kind:'collect'});}
+ if(level===1&&stage==='maze')for(const d of TOY_DECOR)glAddModel(v,d);
+ if(level===2&&stage==='maze'){for(const d of CASTLE_DECOR)glAddModel(v,d);if(lever)glAddModel(v,{...lever,kind:'cLever'});for(const q of vaultItems)if(!q.got)glAddModel(v,{...q,kind:'cBonus'});}
+ for(const it of items)if(!it.got)glAddModel(v,{...it,kind:it.kind==='secretShard'?'secretShard':it.kind==='token'?'token':level===1&&stage==='maze'?'tKey':'collect'});
+ if(main)glAddModel(v,{...main,kind:'main'});
+ for(const e of enemies)glAddModel(v,{...e,kind:'enemy'});
+ if(boss)glAddModel(v,{...boss,kind:'boss',monsterType:boss.monsterType||(level===2?'knightBoss':'monkeyBoss')});
+ if(exitOpen)glAddModel(v,{...exit,kind:stage==='maze'&&level===2?'cHole':'exit'});
+ if(stage==='hall'){
+  glAddModel(v,{x:9.5,y:2.1,kind:'bierce'});
+  for(const p of HALL_PORTALS){const ps=portalState(p.level);glAddModel(v,{...p,kind:ps==='off'?'offPortal':ps==='sealed'?'sealedPortal':'portal'});}
+  for(const q of [[2.5,7.5],[16.5,7.5],[2.5,12.5],[16.5,12.5]])glAddModel(v,{x:q[0],y:q[1],kind:'pillar'});
+  for(const q of [[3.5,2.5],[15.5,2.5],[3.5,14.5],[15.5,14.5]])glAddModel(v,{x:q[0],y:q[1],kind:'torch'});
+ }
+ if(level===3&&stage==='maze'&&theatre){
+  for(const p of theatre.props)glAddModel(v,p);for(const d of theatre.decor)glAddModel(v,d);
+  for(const g of theatre.glyphs)if(g.seen)glAddModel(v,{...g,kind:'glyph'});
+  for(const m of theatre.mechs)glAddModel(v,{...m,kind:'mech'});
+  glAddModel(v,{...theatre.panel,kind:'panel',on:exitOpen});
+  for(const q of theatre.secretItems)if(!q.got)glAddModel(v,q);
+  if(!exitOpen)glAddModel(v,{...exit,kind:'lockedExit'});
+  if(theatre.watch)glAddModel(v,{...theatre.watch,kind:'watcher'});
+ }
+ if(stage==='maze'){
+  if(secretDoor)glAddModel(v,{...secretDoor,kind:'secretDoor'});
+  if(record&&!record.got)glAddModel(v,{...record,kind:'record'});
+  if(seal&&!seal.got&&Math.hypot(seal.x-player.x,seal.y-player.y)<2.6)glAddModel(v,{...seal,kind:'seal'});
+ }
+ if(echoUnlocked&&gnow()<echoUntil){const t=Math.max(0,Math.min(1,(gnow()-echoPulseStart)/650));glRing(v,player.x,.025,player.y,Math.max(.25,t*7),.055,[.20*(1-t),.78*(1-t),.95*(1-t)]);}
+ gl.bindBuffer(gl.ARRAY_BUFFER,glBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.DYNAMIC_DRAW);const stride=36;gl.enableVertexAttribArray(glLocations.p);gl.vertexAttribPointer(glLocations.p,3,gl.FLOAT,false,stride,0);gl.enableVertexAttribArray(glLocations.c);gl.vertexAttribPointer(glLocations.c,3,gl.FLOAT,false,stride,12);gl.enableVertexAttribArray(glLocations.n);gl.vertexAttribPointer(glLocations.n,3,gl.FLOAT,false,stride,24);gl.drawArrays(gl.TRIANGLES,0,v.length/9);
+}
+function renderReal3D(){game3d.render();}
+function glResize(){game3d.resize();}
+try{game3d.init();}catch(e){console.error(e);$('webglError').textContent='Не удалось запустить Three.js: '+e.message;$('webglError').classList.remove('hidden');}
 addEventListener('resize',resize);resize();addEventListener('orientationchange',()=>{if(deviceMode==='mobile'&&innerWidth>innerHeight)$('orientationWarning').classList.add('hidden');});
 function audio(){if(!audioCtx){let AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC();}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();}
 function tone(f,d=.25,type='sine',vol=.035,end=null){if(!audioCtx)return;let o=audioCtx.createOscillator(),g=audioCtx.createGain(),n=audioCtx.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);if(end)o.frequency.exponentialRampToValueAtTime(Math.max(20,end),n+d);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(vol,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(audioCtx.destination);o.start(n);o.stop(n+d+.02);}
@@ -588,20 +732,20 @@ function floorCells(map){let a=[];for(let y=1;y<map.length-1;y++)for(let x=1;x<m
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function makeMaze(n){grid=(n===1?L1:L2).map(r=>r.split(''));stage='maze';player={x:1.5,y:1.5,a:Math.PI/2};targetAngle=player.a;got=0;exitOpen=false;bossRush=false;main=null;boss=null;bossWave=false;items=[];secretDoor=n===1?{x:11.5,y:11.06,ix:11.5,iy:11.5}:{x:3.5,y:11.06,ix:3.5,iy:11.5};record=n===1?{x:15.5,y:5.5,got:false}:{x:3.5,y:7.5,got:false};seal=n===2?{x:15.5,y:3.5,got:false}:null;secretTaken=false;secrets=0;mazeBackup=null;let cells=shuffle(floorCells(n===1?L1:L2));if(n===2){let fixed=[[9.5,1.5],[15.5,1.5],[7.5,3.5],[12.5,3.5],[5.5,5.5],[9.5,5.5],[8.5,7.5],[9.5,9.5],[12.5,11.5],[14.5,13.5]];items=fixed.map(([x,y])=>({x,y,kind:'rune',got:false}));exit={x:1.5,y:1.5};}else{items=cells.slice(0,10).map(p=>({...p,kind:'shard',got:false}));exit={x:1.5,y:1.5};}
 enemies=n===1?[{x:13.5,y:1.5,speed:1.05,monsterType:'monkey'},{x:15.5,y:11.5,speed:.92,monsterType:'monkey'},{x:8.5,y:13.5,speed:.95,monsterType:'monkey'}]:[{x:13.5,y:1.5,speed:1.05,monsterType:'knight'},{x:15.5,y:11.5,speed:.92,monsterType:'knight'},{x:8.5,y:13.5,speed:.95,monsterType:'knight'}];$('levelLabel').textContent=n===1?'УРОВЕНЬ 1 • ОТЕЛЬ':'УРОВЕНЬ 2 • ЗАМОК';$('count').textContent=(n===1?'КЛЮЧИ ':'РУНЫ ')+got+'/10';$('objective').textContent=n===1?'СОБЕРИ 10 ЗАВОДНЫХ КЛЮЧЕЙ':'СОБЕРИ 10 РУН В ЗАМКЕ';$('hud').classList.remove('hidden');$('objective').classList.remove('hidden');tabletOpen=false;$('map').classList.remove('hidden');$('map').classList.add('tablet-closed');$('tabletToggle').classList.remove('hidden');$('tabletToggle').textContent='ПЛАНШЕТ ▴';$('controls').classList.toggle('hidden',deviceMode!=='mobile');$('abilityHud').classList.remove('hidden');refreshAbilityUI();$('menu').classList.add('hidden');$('end').classList.add('hidden');escapeRun=false;paused=false;lever=null;vaultItems=[];if(n===2)setupCastleExtras();else buildToyDecor();$('levelLabel').textContent=n===1?'УРОВЕНЬ 1 • МАГАЗИН ИГРУШЕК':'УРОВЕНЬ 2 • ЗАМОК';$('objective').textContent=n===1?'СОБЕРИ 10 ЗАВОДНЫХ КЛЮЧЕЙ В МАГАЗИНЕ ИГРУШЕК':'СОБЕРИ 10 РУН В ЗАМКЕ';startMusic(n===1?'l1':'l2');}
-function startLevel(n){$('bierceGet').classList.add('hidden');if(n===1&&!echoUnlocked){showToast('ПОЛУЧИ ЭХО У БИРС ПЕРЕД ПЕРВЫМ УРОВНЕМ.');return;}if(n===2&&(!level1Complete||!magnetUnlocked)){showToast('СНАЧАЛА ЗАВЕРШИ ПЕРВЫЙ УРОВЕНЬ И ПОЛУЧИ МАГНИТ У БИРС.');return;}if(n===3&&!(level2Complete&&lightUnlocked)){showToast('ТРЕТИЙ УРОВЕНЬ ЕЩЁ НЕ ОТКРЫТ.');return;}if(n===3&&!intro3){intro3=true;stopMusic();showCutscene([{name:'ГОЛОС',text:'Занавес давно опущен. Но кто-то всё ещё репетирует.'},{name:'ГОЛОС',text:'Собери театральные жетоны. Планшет покажет карту и задание. Куклы не любят, когда зрители уходят до конца.'},{name:'БИРС',text:'Я буду смотреть из темноты. Если почувствуешь взгляд, не оборачивайся слишком часто.'}],()=>startLevel(3));return;}if(n===1&&!introPlayed){introPlayed=true;stopMusic();showCutscene([{name:'ГОЛОС',text:'Ты вошёл в место, которого нет ни на одной карте.'},{name:'ГОЛОС',text:'Собери заводные ключи. И не позволяй тому, кто скрывается в темноте, подойти слишком близко.'}],()=>startLevel(1));return;}document.body.classList.add('game-running');$('portalEnter').classList.add('hidden');audio();level=n;scene='game';dead=false;tabletOpen=false;echoCooldown=0;magnetCooldown=0;lightCooldown=0;lightPulseStart=0;magnetUntil=0;runStart=gnow();closeTablet();$('tabletToggle').classList.add('hidden');hillGot=0;gateT=0;gateOpening=false;stopMusic();if(n===2){grid=HILL.map(r=>r.split(''));stage='hill';player={x:8.5,y:1.5,a:Math.PI/2};targetAngle=player.a;items=HILL_RUNES.map(([x,y])=>({x,y,kind:'rune',got:false}));enemies=[];boss=null;bossWave=false;main=null;exit={x:8.5,y:15};exitOpen=false;$('levelLabel').textContent='УРОВЕНЬ 2 • ПОДЪЁМ';$('count').textContent='РУНЫ 0/10';$('objective').textContent='СОБЕРИ 10 РУН В САДУ — ВОРОТА ЗАМКА ОТКРОЮТСЯ';$('hud').classList.remove('hidden');$('objective').classList.remove('hidden');$('map').classList.add('hidden','tablet-closed');$('tabletToggle').classList.add('hidden');tabletOpen=false;$('controls').classList.toggle('hidden',deviceMode!=='mobile');$('abilityHud').classList.remove('hidden');ability=magnetUnlocked?'magnet':'echo';refreshAbilityUI();$('menu').classList.add('hidden');$('end').classList.add('hidden');startMusic('h2');}else if(n===3)makeTheatre();else makeMaze(1);last=performance['now']();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+function startLevel(n){$('bierceGet').classList.add('hidden');if(n===1&&!echoUnlocked){showToast('ПОЛУЧИ ЭХО У МАРЫ ПЕРЕД ПЕРВЫМ УРОВНЕМ.');return;}if(n===2&&(!level1Complete||!magnetUnlocked)){showToast('СНАЧАЛА ЗАВЕРШИ ПЕРВЫЙ УРОВЕНЬ И ПОЛУЧИ МАГНИТ У МАРЫ.');return;}if(n===3&&!(level2Complete&&lightUnlocked)){showToast('ТРЕТИЙ УРОВЕНЬ ЕЩЁ НЕ ОТКРЫТ.');return;}if(n===3&&!intro3){intro3=true;stopMusic();showCutscene([{name:'ГОЛОС',text:'Занавес давно опущен. Но кто-то всё ещё репетирует.'},{name:'ГОЛОС',text:'Собери театральные жетоны. Планшет покажет карту и задание. Куклы не любят, когда зрители уходят до конца.'},{name:'МАРА',text:'Я буду смотреть из темноты. Если почувствуешь взгляд, не оборачивайся слишком часто.'}],()=>startLevel(3));return;}if(n===1&&!introPlayed){introPlayed=true;stopMusic();showCutscene([{name:'ГОЛОС',text:'Ты вошёл в место, которого нет ни на одной карте.'},{name:'ГОЛОС',text:'Собери заводные ключи. И не позволяй тому, кто скрывается в темноте, подойти слишком близко.'}],()=>startLevel(1));return;}document.body.classList.add('game-running');$('portalEnter').classList.add('hidden');audio();level=n;scene='game';dead=false;tabletOpen=false;echoCooldown=0;magnetCooldown=0;lightCooldown=0;lightPulseStart=0;magnetUntil=0;runStart=gnow();closeTablet();$('tabletToggle').classList.add('hidden');hillGot=0;gateT=0;gateOpening=false;stopMusic();if(n===2){grid=HILL.map(r=>r.split(''));stage='hill';player={x:8.5,y:1.5,a:Math.PI/2};targetAngle=player.a;items=HILL_RUNES.map(([x,y])=>({x,y,kind:'rune',got:false}));enemies=[];boss=null;bossWave=false;main=null;exit={x:8.5,y:15};exitOpen=false;$('levelLabel').textContent='УРОВЕНЬ 2 • ПОДЪЁМ';$('count').textContent='РУНЫ 0/10';$('objective').textContent='СОБЕРИ 10 РУН В САДУ — ВОРОТА ЗАМКА ОТКРОЮТСЯ';$('hud').classList.remove('hidden');$('objective').classList.remove('hidden');$('map').classList.add('hidden','tablet-closed');$('tabletToggle').classList.add('hidden');tabletOpen=false;$('controls').classList.toggle('hidden',deviceMode!=='mobile');$('abilityHud').classList.remove('hidden');ability=magnetUnlocked?'magnet':'echo';refreshAbilityUI();$('menu').classList.add('hidden');$('end').classList.add('hidden');startMusic('h2');}else if(n===3)makeTheatre();else makeMaze(1);last=performance['now']();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
 
 function enterHall(){
  tabletOpen=false;$('map').classList.add('hidden','tablet-closed');$('tabletToggle').classList.add('hidden');$('bierceGet').classList.add('hidden');document.body.classList.add('game-running');stopMusic();audio();scene='hall';level=1;stage='hall';replayMode=false;equipped=[];grid=HALL.map(r=>r.split(''));
  player={x:9.5,y:13.8,a:-Math.PI/2};targetAngle=player.a;items=[];enemies=[];boss=null;bossWave=false;main=null;exitOpen=false;dead=false;
  $('menu').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');
- $('levelLabel').textContent='ЗАЛ БИРС';$('count').textContent='ТРИ ПОРТАЛА';$('objective').textContent='ЗАЛ БИРС • ВЫБЕРИ СЛЕДУЮЩИЙ КОШМАР';
+ $('levelLabel').textContent='ЗАЛ МАРЫ';$('count').textContent='ТРИ ПОРТАЛА';$('objective').textContent='ЗАЛ МАРЫ • ВЫБЕРИ СЛЕДУЮЩИЙ КОШМАР';
  $('objective').classList.remove('hidden');$('map').classList.add('hidden');$('controls').classList.toggle('hidden',deviceMode!=='mobile');$('abilityHud').classList.remove('hidden');refreshAbilityUI();
  startMusic('hall');loopStart();
 }
 function bossCine(type,quote,lines,done){bossIntro(type,quote,()=>showCutscene(lines,done));}
 function beginBoss(){if(level===3)return beginBoss3();if(boss||bossWave)return;bossWave=true;for(const e of enemies){e.monsterType=level===1?'darkMonkey':'knightElite';e.speed=Math.min(1.5,e.speed*1.12);e.stun=0;}boss={x:14.5,y:13.5,speed:1.55,monsterType:level===1?'monkeyBoss':'knightBoss'};main=level===1?{x:14.5,y:11.5}:{x:9.5,y:10.5};$('objective').textContent=level===1?'БОСС ПРОСНУЛСЯ — НАЙДИ ГЛАВНЫЙ КЛЮЧ':'ХРАНИТЕЛЬ ПРОСНУЛСЯ — НАЙДИ ГЛАВНУЮ РУНУ (ПЛАНШЕТ И ЗОЛОТОЙ МАЯК)';showToast(level===1?'ТЁМНЫЙ ВОЖАК ПРОСНУЛСЯ!':'ХРАНИТЕЛЬ ЗАМКА ПРОСНУЛСЯ!');stopMusic();tone(58,.9,'sawtooth',.12,24);bossCine(boss.monsterType,'«Ты разбудил меня. Теперь беги.»',[{name:'НЕЧТО В ТЕМНОТЕ',text:'Ты собрал всё, что было нужно. Теперь попробуй выбраться.'}],()=>{scene='game';startMusic(level===1?'b1':'b2');loopStart();});}
 function finishMain(){if(!main)return;main=null;exitOpen=true;enemies=[];boss=null;bossWave=false;bossRush=false;stopMusic();startMusic(level===1?'e1':'e2');$('objective').textContent=level===1?'ГЛАВНЫЙ КЛЮЧ ЗАБРАН — БЕГИ К ПОРТАЛУ':'КРИСТАЛЛ ЗАБРАН — БЕГИ К ПОРТАЛУ';showToast(level===1?'ГЛАВНЫЙ КЛЮЧ ПОЛУЧЕН! БЕГИ!':'ГЛАВНЫЙ КРИСТАЛЛ ПОЛУЧЕН! БЕГИ!');if(level===2)showToast('СЕРДЦЕ ЗАМКА ВЫРВАНО! БЕГИ К ДЫРЕ НА МЕСТЕ СТАРТА!');$('objective').textContent='БЕГИ К ДЫРЕ НА МЕСТЕ СТАРТА — ОНА ВЫВЕДЕТ В САД';}
-function nextLevelFromHill(){makeMaze(2);tabletOpen=false;$('map').classList.remove('hidden');$('map').classList.add('tablet-closed');$('tabletToggle').classList.remove('hidden');$('tabletToggle').textContent='ПЛАНШЕТ ▴';$('tabletToggle').setAttribute('aria-expanded','false');$('objective').classList.remove('hidden');stopMusic();showCutscene([{name:'БИРС',text:'Ворота закрылись за твоей спиной. Теперь ты внутри замка.'},{name:'БИРС',text:'Залы, галереи, оружейная. Рыцари ходят по ним веками. Найди десять рун.'}],()=>{scene='game';startMusic('l2');loopStart();showToast('ТЫ ВНУТРИ ЗАМКА. НАЙДИ 10 РУН!');});}
+function nextLevelFromHill(){makeMaze(2);tabletOpen=false;$('map').classList.remove('hidden');$('map').classList.add('tablet-closed');$('tabletToggle').classList.remove('hidden');$('tabletToggle').textContent='ПЛАНШЕТ ▴';$('tabletToggle').setAttribute('aria-expanded','false');$('objective').classList.remove('hidden');stopMusic();showCutscene([{name:'МАРА',text:'Ворота закрылись за твоей спиной. Теперь ты внутри замка.'},{name:'МАРА',text:'Залы, галереи, оружейная. Рыцари ходят по ним веками. Найди десять рун.'}],()=>{scene='game';startMusic('l2');loopStart();showToast('ТЫ ВНУТРИ ЗАМКА. НАЙДИ 10 РУН!');});}
 var outroBusy=false;
 function finishGame(){if(!outroBusy){outroBusy=true;tabletOpen=false;stopMusic();showCutscene(OUTRO[level]||OUTRO[1],()=>{finishGame0();outroBusy=false;});return;}finishGame0();}
 function finishGame0(){escapeRun=false;tabletOpen=false;$('map').classList.add('hidden','tablet-closed');$('tabletToggle').classList.add('hidden');$('bierceGet').classList.add('hidden');const st=markComplete(level);endButtons();document.body.classList.remove('game-running');$('portalEnter').classList.add('hidden');stopMusic();$('controls').classList.add('hidden');$('abilityHud').classList.add('hidden');$('hud').classList.add('hidden');$('objective').classList.add('hidden');$('map').classList.add('hidden');$('end').classList.remove('hidden');$('endTitle').textContent=level===1?'ПЕРВЫЙ КОШМАР ПРОЙДЕН':level===2?'ЗАМОК ПОКИНУТ':'ТЕАТР ПОКИНУТ';$('endText').textContent=(level===1?'Ты выбрался из магазина игрушек и победил вожака мартышек.':level===2?'Ты выбрался из проклятого замка.':'Ты выбрался из заброшенного театра. Занавес опустился.')+' Время: '+fmtMs(st.ms)+' • Лучшее: '+fmtMs(st.best)+' • Прохождений: '+st.clears+(replayMode?' (переигрывание)':'');scene='end';}
@@ -609,18 +753,18 @@ function die(src){if(dead)return;closeTablet();$('tabletToggle').classList.add('
 function interactBierce(){
  if(scene!=='hall'||dead)return;
  if(!echoUnlocked){
-  showCutscene([{name:'БИРС',text:'В этом месте обычные чувства тебя подведут. Я дам тебе Эхо — оно покажет, где прячутся существа, даже сквозь стены.'},{name:'БИРС',text:'Используй его с умом. Оно не остановит монстра, но даст шанс заметить опасность.'}],()=>{echoUnlocked=true;ability='echo';try{localStorage.setItem('kl_echo','1');}catch(e){}refreshAbilityUI();showToast('ПОЛУЧЕНО: ЭХО');scene='hall';startMusic('hall');loopStart();});
+  showCutscene([{name:'МАРА',text:'В этом месте обычные чувства тебя подведут. Я дам тебе Эхо — оно покажет, где прячутся существа, даже сквозь стены.'},{name:'МАРА',text:'Используй его с умом. Оно не остановит монстра, но даст шанс заметить опасность.'}],()=>{echoUnlocked=true;ability='echo';try{localStorage.setItem('kl_echo','1');}catch(e){}refreshAbilityUI();showToast('ПОЛУЧЕНО: ЭХО');scene='hall';startMusic('hall');loopStart();});
   return;
  }
  if(level1Complete&&!magnetUnlocked){
-  showCutscene([{name:'БИРС',text:'Ты пережил первый кошмар. Теперь тебе понадобится сила, которая достанет то, что скрыто за преградами.'},{name:'БИРС',text:'Магнит притягивает руны и кристаллы прямо к тебе — даже сквозь стены.'}],()=>{magnetUnlocked=true;ability='magnet';try{if(level1Complete)localStorage.setItem('kl_magnet_bierce','1');}catch(e){}refreshAbilityUI();showToast('ПОЛУЧЕНО: МАГНИТ. ВТОРОЙ ПОРТАЛ ОТКРЫТ, ПЕРВЫЙ ОТКЛЮЧЁН');scene='hall';startMusic('hall');loopStart();});
+  showCutscene([{name:'МАРА',text:'Ты пережил первый кошмар. Теперь тебе понадобится сила, которая достанет то, что скрыто за преградами.'},{name:'МАРА',text:'Магнит притягивает руны и кристаллы прямо к тебе — даже сквозь стены.'}],()=>{magnetUnlocked=true;ability='magnet';try{if(level1Complete)localStorage.setItem('kl_magnet_bierce','1');}catch(e){}refreshAbilityUI();showToast('ПОЛУЧЕНО: МАГНИТ. ВТОРОЙ ПОРТАЛ ОТКРЫТ, ПЕРВЫЙ ОТКЛЮЧЁН');scene='hall';startMusic('hall');loopStart();});
   return;
  }
  if(level2Complete&&!lightUnlocked){
-  showCutscene([{name:'БИРС',text:'Ты прошёл замок. Но впереди место, где даже свет лжёт: заброшенный театр.'},{name:'БИРС',text:'Возьми Световой импульс. Он оглушит кукол рядом, оживит механизмы сцены и проявит скрытые знаки. Огромную марионетку он лишь замедлит.'}],()=>{lightUnlocked=true;ability='light';lsSet('kl_light','1');refreshAbilityUI();showToast('ПОЛУЧЕНО: СВЕТОВОЙ ИМПУЛЬС. ТРЕТИЙ ПОРТАЛ ОТКРЫТ');scene='hall';startMusic('hall');loopStart();});
+  showCutscene([{name:'МАРА',text:'Ты прошёл замок. Но впереди место, где даже свет лжёт: заброшенный театр.'},{name:'МАРА',text:'Возьми Световой импульс. Он оглушит кукол рядом, оживит механизмы сцены и проявит скрытые знаки. Огромную марионетку он лишь замедлит.'}],()=>{lightUnlocked=true;ability='light';lsSet('kl_light','1');refreshAbilityUI();showToast('ПОЛУЧЕНО: СВЕТОВОЙ ИМПУЛЬС. ТРЕТИЙ ПОРТАЛ ОТКРЫТ');scene='hall';startMusic('hall');loopStart();});
   return;
  }
- showToast('БИРС: ТЫ УЖЕ ПОЛУЧИЛ ДОСТУПНЫЕ СПОСОБНОСТИ.');
+ showToast('МАРА: ТЫ УЖЕ ПОЛУЧИЛ ДОСТУПНЫЕ СПОСОБНОСТИ.');
 }
 function closeTablet(){tabletOpen=false;$('map').classList.add('tablet-closed');$('tabletToggle').textContent='ПЛАНШЕТ ▴';$('tabletToggle').setAttribute('aria-expanded','false');}
 function toggleTablet(force){if(scene!=='game'||stage!=='maze'||dead)return;tabletOpen=typeof force==='boolean'?force:!tabletOpen;if(tabletOpen){$('map').classList.remove('hidden','tablet-closed');$('tabletToggle').textContent='ЗАКРЫТЬ ▾';$('tabletToggle').setAttribute('aria-expanded','true');}else closeTablet();}
@@ -632,7 +776,7 @@ function update(dt){if((scene!=='game'&&scene!=='hall')||dead)return;abilityCdUI
   if(stage==='hall'){
    const nearBierce=Math.hypot(player.x-9.5,player.y-2.1)<1.85;
    $('bierceGet').classList.toggle('hidden',!nearBierce);
-   if(nearBierce){$('bierceGet').textContent=!echoUnlocked?'ПОЛУЧИТЬ ЭХО У БИРС':(level1Complete&&!magnetUnlocked?'ПОЛУЧИТЬ МАГНИТ У БИРС':(level2Complete&&!lightUnlocked?'ПОЛУЧИТЬ СВЕТОВОЙ ИМПУЛЬС':'СПОСОБНОСТИ ПОЛУЧЕНЫ'));}
+   if(nearBierce){$('bierceGet').textContent=!echoUnlocked?'ПОЛУЧИТЬ ЭХО У МАРЫ':(level1Complete&&!magnetUnlocked?'ПОЛУЧИТЬ МАГНИТ У МАРЫ':(level2Complete&&!lightUnlocked?'ПОЛУЧИТЬ СВЕТОВОЙ ИМПУЛЬС':'СПОСОБНОСТИ ПОЛУЧЕНЫ'));}
    if(nearBierce&&(keys.e||keys.Enter)){keys.e=false;keys.Enter=false;interactBierce();return;}
 
    const near=HALL_PORTALS.find(p=>Math.hypot(player.x-p.x,player.y-p.y)<1.55),enter=$('portalEnter');
@@ -768,7 +912,7 @@ function drawMonsterSprite(sp,size){
 }
 
 /* ===== v1.6 3D JUMPSCARE: approach in darkness -> perspective lunge -> grasping claws + screaming face -> cut ===== */
-const scareCv=$('scareCanvas'),sc=scareCv.getContext('2d');let scareRaf=0,scareStart=0,scareType='monkey',scareDur=1900;
+const scareCv=null,sc=null;let scareRaf=0,scareStart=0,scareType='monkey',scareDur=1900;
 function scareSound(type){
  if(type.startsWith('puppet'))return puppetScareSound(type);
  try{audio();if(!audioCtx)return;const knight=type.startsWith('knight');
@@ -831,6 +975,13 @@ function renderScare(t){
  if(t>scareDur-140){c.fillStyle='rgba(0,0,0,'+Math.min(1,(t-(scareDur-140))/140)+')';c.fillRect(0,0,w,h);}
  c.restore();
 }
+function stopScare(){scareRaf=0;$('jumpscare3d').classList.add('hidden');}
+function startScare(type){
+ stopScare();scareType=type||'monkey';scareDur=scareType==='puppetBoss'?1800:1550;
+ $('jumpscare3d').classList.remove('hidden');
+ $('jumpscare3d').querySelector('.scare-caption').textContent=$('jumpscare3d').dataset.caption||'';
+ scareStart=PN();game3d.startScare(scareType);scareSound(scareType);
+}
 
 /* ===== v1.6 DARK MENU: layered pseudo-3D monster scene that cycles through different creatures ===== */
 const menuCv=$('menuCanvas'),mc=menuCv.getContext('2d');
@@ -868,7 +1019,7 @@ function menuFrame(now){
 }
 function menuStart(){if(menuRaf)return;menuResize();menuRaf=requestAnimationFrame(menuFrame);}
 
-function renderWorld(){
+function renderWorldCanvasLegacy(){
  let w=W,h=H,cols=Math.min(700,Math.max(300,Math.floor(w*.72))),fov=angleFov;
  let sky=ctx.createLinearGradient(0,0,0,h*.54);sky.addColorStop(0,(level===3&&stage==='maze')?'#0b0507':stage==='hill'?'#040817':stage==='secret'?'#150a28':stage==='hall'?'#05050b':(level===2?'#05070d':'#090711'));sky.addColorStop(1,(level===3&&stage==='maze')?'#2e1712':stage==='hill'?'#1f2a45':stage==='secret'?'#35204f':stage==='hall'?'#39202e':(level===2?'#2a2a33':'#2c1d32'));ctx.fillStyle=sky;ctx.fillRect(0,0,w,h*.53);if(stage==='hall'){let glow=ctx.createRadialGradient(w*.5,h*.25,4,w*.5,h*.25,w*.48);glow.addColorStop(0,'rgba(151,65,101,.19)');glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h*.6);}
  let floor=ctx.createLinearGradient(0,h*.48,0,h);floor.addColorStop(0,(level===3&&stage==='maze')?'#33201a':stage==='hill'?'#1b3323':stage==='secret'?'#2d1d44':stage==='hall'?'#30232f':'#26212b');floor.addColorStop(1,(level===3&&stage==='maze')?'#0b0605':stage==='hill'?'#050c07':stage==='secret'?'#0a0612':'#08080d');ctx.fillStyle=floor;ctx.fillRect(0,h*.48,w,h*.52);
@@ -932,6 +1083,7 @@ function renderWorld(){
  if(echoUnlocked&&gnow()<echoUntil){const t=(gnow()-echoPulseStart)/650,rad=Math.max(10,t*Math.max(w,h)*.82);ctx.save();ctx.globalAlpha=Math.max(0,1-t);ctx.strokeStyle='#7defff';ctx.lineWidth=5;ctx.shadowColor='#59e8ff';ctx.shadowBlur=28;ctx.beginPath();ctx.arc(w/2,h*.52,rad,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;ctx.beginPath();ctx.arc(w/2,h*.52,rad*.72,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=Math.max(0,.14*(1-t));ctx.fillStyle='#54dff4';ctx.fillRect(0,0,w,h);ctx.restore();}
  drawMiniMap();
 }
+function renderWorld(){renderReal3D();drawMiniMap();}
 function setCount(){const base=stage==='hill'?'РУНЫ '+hillGot+'/10':(level===1?'КЛЮЧИ ':level===3?'ЖЕТОНЫ ':'РУНЫ ')+got+'/10';$('count').textContent=base+(secrets?' • ✦'+secrets:'');}
 function enterSecret(){if(stage!=='maze')return;mazeBackup={grid,items,enemies,boss,main,a:player.a};closeTablet();grid=SECRET.map(r=>r.split(''));stage='secret';items=[{x:3.5,y:2.5,kind:'secretShard',got:secretTaken}];enemies=[];boss=null;main=null;player={x:3.5,y:5.5,a:-Math.PI/2};targetAngle=player.a;$('portalEnter').classList.add('hidden');showToast('ТЫ НАШЁЛ СКРЫТОЕ ИЗМЕРЕНИЕ!');tone(300,.6,'sine',.06,900);}
 function leaveSecret(){const b=mazeBackup;if(!b)return;grid=b.grid;items=b.items;enemies=b.enemies;boss=b.boss;main=b.main;stage='maze';player={x:secretDoor.ix,y:secretDoor.iy,a:b.a};targetAngle=player.a;mazeBackup=null;showToast(secretTaken?'СЕКРЕТНАЯ НАХОДКА У ТЕБЯ!':'ТЫ ВЕРНУЛСЯ В ЛАБИРИНТ.');}
@@ -959,12 +1111,10 @@ function drawHillWall(i,w,cols,h,top,line,dist,side,mx,my,hc,oob,rx,ry){
  ctx.fillStyle=`rgb(${Math.floor(30*sh)},${Math.floor(84*sh)},${Math.floor(42*sh)})`;ctx.fillRect(x0,top,cw,line);
  const seed=mx*91.7+my*37.3+Math.floor(tx*14)*5.17;for(let k=0;k<6;k++){const hs=Math.sin(seed+k*12.9898)*43758.5453,f=hs-Math.floor(hs);ctx.fillStyle=k%2?`rgba(${Math.floor(72*sh)},${Math.floor(156*sh)},${Math.floor(72*sh)},.55)`:'rgba(0,12,4,.5)';ctx.fillRect(x0,top+f*line*.92,cw,Math.max(1,line*.06));if(k===5&&f>.9){ctx.fillStyle='#c93a5a';ctx.fillRect(x0,top+f*line*.8,Math.max(1.5,cw),Math.max(2,line*.03));}}
  ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(x0,top,cw,Math.max(1,line*.04));return true;}
-function drawMainBeacon(){const tgt=main||((level===3&&theatre&&bossWave&&!exitOpen)?theatre.panel:(level===3&&exitOpen?exit:null));if(!tgt||scene!=='game'||stage!=='maze')return;const dx=tgt.x-player.x,dy=tgt.y-player.y;let rel=Math.atan2(dy,dx)-player.a;while(rel>Math.PI)rel-=2*Math.PI;while(rel<-Math.PI)rel+=2*Math.PI;const half=angleFov/2,pulse=.5+.5*Math.sin(gnow()/260);
- if(Math.abs(rel)<half){const x=W*.5+Math.tan(rel)/Math.tan(half)*W*.5,g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(255,224,102,0)');g.addColorStop(.5,'rgba(255,224,102,'+(.14+.1*pulse)+')');g.addColorStop(1,'rgba(255,224,102,0)');ctx.fillStyle=g;ctx.fillRect(x-6,0,12,H);}
- else{const right=rel>0,x=right?W-28:28,y=H*.5;ctx.save();ctx.fillStyle='rgba(255,224,102,'+(.55+.4*pulse)+')';ctx.shadowColor='#ffdc72';ctx.shadowBlur=14;ctx.beginPath();ctx.moveTo(x+(right?14:-14),y);ctx.lineTo(x-(right?10:-10),y-14);ctx.lineTo(x-(right?10:-10),y+14);ctx.closePath();ctx.fill();ctx.shadowBlur=0;ctx.font='700 11px system-ui';ctx.textAlign='center';ctx.fillText(main?'РУНА':exitOpen?'ВЫХОД':'ПУЛЬТ',x,y+30);ctx.restore();}}
+function drawMainBeacon(){const el=$('mainBeacon'),tgt=main||((level===3&&theatre&&bossWave&&!exitOpen)?theatre.panel:(level===3&&exitOpen?exit:null));if(!tgt||scene!=='game'||stage!=='maze'){el.classList.add('hidden');return;}const dx=tgt.x-player.x,dy=tgt.y-player.y;let rel=Math.atan2(dy,dx)-player.a;while(rel>Math.PI)rel-=Math.PI*2;while(rel<-Math.PI)rel+=Math.PI*2;const edge=rel>0?innerWidth-46:46,x=Math.abs(rel)<angleFov/2?innerWidth*.5+Math.tan(rel)/Math.tan(angleFov/2)*innerWidth*.5:edge;el.textContent=(rel<0?'◀ ':'▶ ')+(main?'РУНА':exitOpen?'ВЫХОД':'ПУЛЬТ');el.style.left=Math.max(42,Math.min(innerWidth-42,x))+'px';el.style.top='50%';el.classList.remove('hidden');}
 function drawMiniMap(){if(stage==='hill'||stage==='secret')return;let c=mapCtx,w=112,h=112;c.clearRect(0,0,w,h);let cell=Math.min(6,(w-8)/Math.max(grid.length,grid[0].length));for(let y=0;y<grid.length;y++)for(let x=0;x<grid[y].length;x++){c.fillStyle=(grid[y][x]==='#'||grid[y][x]==='D'||grid[y][x]==='R')?'#69717b':grid[y][x]==='B'?'#4a3a45':'#1c2630';c.fillRect(4+x*cell,4+y*cell,cell-1,cell-1);}for(let it of items)if(!it.got){c.fillStyle='#8deaff';c.fillRect(4+it.x*cell-1,4+it.y*cell-1,3,3);}c.fillStyle='#ff4358';for(let e of enemies)c.fillRect(4+e.x*cell-1,4+e.y*cell-1,3,3);if(boss){c.fillStyle='#ff1744';c.fillRect(4+boss.x*cell-2,4+boss.y*cell-2,5,5);}if(record&&!record.got){c.fillStyle='#c77bff';c.beginPath();c.arc(4+record.x*cell,4+record.y*cell,3.2,0,Math.PI*2);c.fill();}if(secretDoor){c.fillStyle='#bd8aff';c.fillRect(4+secretDoor.ix*cell-2,4+secretDoor.iy*cell-2,4,4);}if(level===3&&theatre){for(const g of theatre.glyphs)if(g.seen){c.fillStyle='#e0aaff';c.fillRect(4+g.x*cell-2,4+g.y*cell-2,4,4);}if(bossWave&&!exitOpen){c.fillStyle='rgba(255,170,60,'+(.6+.4*Math.sin(gnow()/180))+')';c.fillRect(4+theatre.panel.x*cell-3,4+theatre.panel.y*cell-3,6,6);}}
  if(exitOpen){c.fillStyle='#7dffb1';c.fillRect(4+exit.x*cell-2,4+exit.y*cell-2,5,5);}if(main){c.fillStyle='#ffe066';c.beginPath();c.arc(4+main.x*cell,4+main.y*cell,3.5+1.6*Math.sin(gnow()/180),0,Math.PI*2);c.fill();}c.fillStyle='#fff';c.beginPath();c.arc(4+player.x*cell,4+player.y*cell,3,0,Math.PI*2);c.fill();}
-function draw(){if(scene==='game'||scene==='hall')renderWorld();if(scene==='game'){drawMainBeacon();drawLightFx();}}
+function draw(){if(scene==='game'||scene==='hall')renderWorld();if(scene==='game')drawMainBeacon();else $('mainBeacon').classList.add('hidden');}
 function loop(t){if(paused){last=t;draw();raf=requestAnimationFrame(loop);return;}if(scene==='game'&&stage!=='hill'&&!escapeRun){const tb=$('tabletToggle');if(tb.classList.contains('hidden')){tb.classList.remove('hidden');$('map').classList.remove('hidden');if(!tabletOpen)$('map').classList.add('tablet-closed');}}try{MUS.danger=scene==='game'&&((boss&&Math.hypot(boss.x-player.x,boss.y-player.y)<4.5)||enemies.some(e=>Math.hypot(e.x-player.x,e.y-player.y)<3));}catch(e){}let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);draw();if(scene==='game'||scene==='hall')raf=requestAnimationFrame(loop);}
 function showEnd(title,msg){stopMusic();scene='end';$('endTitle').textContent=title;$('endText').textContent=msg;$('end').classList.remove('hidden');}
 function loopStart(){cancelAnimationFrame(raf);last=performance['now']();raf=requestAnimationFrame(loop);}
@@ -977,11 +1127,11 @@ $('dialogueSkip').addEventListener('click',finishCutscene);
 /* ===== v1.8 CINEMATICS: animated dialogue scenes with portraits, boss reveal sequences, castle & watcher ===== */
 var intro2=false,outroDone=false,finishAt=0;
 const OUTRO={
- 1:[{name:'БИРС',text:'Вожак пал. Ты выбрался из магазина игрушек живым… в этот раз.'},{name:'БИРС',text:'Возвращайся в зал. Тебя ждёт кое-что полезное.'}],
- 2:[{name:'БИРС',text:'Сердце замка вырвано, и стены больше не помнят тебя.'},{name:'БИРС',text:'Приходи в зал. Для следующего места тебе понадобится свет.'}],
- 3:[{name:'БИРС',text:'Я смотрела до самого конца. Занавес опущен, зрители разошлись.'},{name:'БИРС',text:'Первая глава окончена. Но двери в этом месте не закрываются навсегда.'}]};
+ 1:[{name:'МАРА',text:'Вожак пал. Ты выбрался из магазина игрушек живым… в этот раз.'},{name:'МАРА',text:'Возвращайся в зал. Тебя ждёт кое-что полезное.'}],
+ 2:[{name:'МАРА',text:'Сердце замка вырвано, и стены больше не помнят тебя.'},{name:'МАРА',text:'Приходи в зал. Для следующего места тебе понадобится свет.'}],
+ 3:[{name:'МАРА',text:'Я смотрела до самого конца. Занавес опущен, зрители разошлись.'},{name:'МАРА',text:'Первая глава окончена. Но двери в этом месте не закрываются навсегда.'}]};
 let cineRaf=0,cineTyped=0,cineFull='',cineSp='voice',cineLast=0,cineShown=0,cineT=0;
-function cineSpeaker(n){return /БИРС/i.test(n)?'bierce':'voice';}
+function cineSpeaker(n){return /МАРА/i.test(n)?'bierce':'voice';}
 function cineStart(){if(!cineRaf){cineLast=PN();cineRaf=requestAnimationFrame(cineFrame);}}
 function cineStop(){cancelAnimationFrame(cineRaf);cineRaf=0;}
 function cineNext(){if(cineTyped<cineFull.length){cineTyped=cineFull.length;$('dialogueText').textContent=cineFull;return;}cutsceneIndex++;showDialogueLine();}
@@ -1074,7 +1224,7 @@ function updateWatcher(dt){const t=theatre,w=t.watch,now=gnow();if(!w)return;
  else if(w.target>0){if(Math.hypot(w.x-player.x,w.y-player.y)<3.4){w.target=0;w.next=now+6500+Math.random()*5000;tone(210,.5,'sine',.03,90);}}
  else if(now>w.next){const c=WATCH_SPOTS.filter(([x,y])=>Math.hypot(x-player.x,y-player.y)>7&&!t.decor.some(d=>Math.hypot(d.x-x,d.y-y)<.9)&&!t.props.some(d=>Math.hypot(d.x-x,d.y-y)<.9));if(c.length){const p=c[Math.floor(Math.random()*c.length)];w.x=p[0];w.y=p[1];w.target=1;}else w.next=now+2000;}
  w.alpha+=(w.target-w.alpha)*Math.min(1,dt*2.2);
- if(w.seen&&!w.told&&w.alpha>.5){w.told=true;showToast('БИРС СМОТРИТ ИЗ ТЕМНОТЫ…');tone(330,.7,'sine',.03,220);}w.seen=false;}
+ if(w.seen&&!w.told&&w.alpha>.5){w.told=true;showToast('МАРА СМОТРИТ ИЗ ТЕМНОТЫ…');tone(330,.7,'sine',.03,220);}w.seen=false;}
 function drawWatcher(sp,s,f){const t=theatre;const a=Math.max(0,sp.alpha||0),now=gnow();if(a<.02)return true;if(t&&t.watch&&a>.5)t.watch.seen=true;
  ctx.save();ctx.globalAlpha=a*(.6+.4*f);ctx.shadowColor='#c4478a';ctx.shadowBlur=22;ctx.fillStyle='#0c070d';ctx.beginPath();ctx.ellipse(0,s*.18,s*.2,s*.4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#1d0f18';ctx.beginPath();ctx.moveTo(-s*.2,s*.05);ctx.lineTo(-s*.27,s*.4);ctx.lineTo(s*.27,s*.4);ctx.lineTo(s*.2,s*.05);ctx.closePath();ctx.fill();ctx.shadowBlur=0;
  ctx.fillStyle='#c9aeb0';ctx.beginPath();ctx.arc(0,-s*.23,s*.12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#1a0e16';ctx.beginPath();ctx.arc(0,-s*.27,s*.15,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(-s*.15,-s*.27,s*.04,s*.17);ctx.fillRect(s*.11,-s*.27,s*.04,s*.17);
@@ -1110,12 +1260,12 @@ function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function portal1Off(){return level1Complete&&magnetUnlocked;}
 function portalState(n){if(n===1)return portal1Off()?'off':'open';if(n===2)return level2Complete?'off':(level1Complete&&magnetUnlocked)?'open':'sealed';return level3Complete?'off':(level2Complete&&lightUnlocked)?'open':'sealed';}
-function portalHint(n){const ps=portalState(n);if(ps==='off')return n===3?'ТРЕТИЙ ПОРТАЛ ОТКЛЮЧЁН • ТЕАТР ПРОЙДЕН':n===2?'ВТОРОЙ ПОРТАЛ ОТКЛЮЧЁН • ЗАМОК ПРОЙДЕН':'ПЕРВЫЙ ПОРТАЛ ОТКЛЮЧЁН • ИДИ ВО ВТОРОЙ';if(ps==='open')return 'ПОРТАЛ УРОВНЯ '+n+' • НАЖМИ «ВОЙТИ» ИЛИ E';if(n===2)return !level1Complete?'ВТОРОЙ ПОРТАЛ ОТКРОЕТСЯ ПОСЛЕ ЗАВЕРШЕНИЯ ПЕРВОГО УРОВНЯ':'ВЕРНИСЬ К БИРС ЗА СПОСОБНОСТЬЮ МАГНИТ';return !level2Complete?'ТРЕТИЙ ПОРТАЛ ОТКРОЕТСЯ ПОСЛЕ ЗАВЕРШЕНИЯ ВТОРОГО УРОВНЯ':'ВЕРНИСЬ К БИРС ЗА СВЕТОВЫМ ИМПУЛЬСОМ';}
-function hallObjective(){return level3Complete?'ЗАЛ БИРС • ПЕРВАЯ ГЛАВА ЗАВЕРШЕНА • ВСЕ ПОРТАЛЫ ОТКЛЮЧЕНЫ':level2Complete&&!lightUnlocked?'ЗАЛ БИРС • ВТОРОЙ ПОРТАЛ ОТКЛЮЧЁН • ПОЛУЧИ СВЕТОВОЙ ИМПУЛЬС У БИРС':level1Complete&&!magnetUnlocked?'ЗАЛ БИРС • ПОЛУЧИ МАГНИТ У БИРС':'ЗАЛ БИРС • ПОДОЙДИ К БИРС ИЛИ ВЫБЕРИ ПОРТАЛ';}
+function portalHint(n){const ps=portalState(n);if(ps==='off')return n===3?'ТРЕТИЙ ПОРТАЛ ОТКЛЮЧЁН • ТЕАТР ПРОЙДЕН':n===2?'ВТОРОЙ ПОРТАЛ ОТКЛЮЧЁН • ЗАМОК ПРОЙДЕН':'ПЕРВЫЙ ПОРТАЛ ОТКЛЮЧЁН • ИДИ ВО ВТОРОЙ';if(ps==='open')return 'ПОРТАЛ УРОВНЯ '+n+' • НАЖМИ «ВОЙТИ» ИЛИ E';if(n===2)return !level1Complete?'ВТОРОЙ ПОРТАЛ ОТКРОЕТСЯ ПОСЛЕ ЗАВЕРШЕНИЯ ПЕРВОГО УРОВНЯ':'ВЕРНИСЬ К МАРЕ ЗА СПОСОБНОСТЬЮ МАГНИТ';return !level2Complete?'ТРЕТИЙ ПОРТАЛ ОТКРОЕТСЯ ПОСЛЕ ЗАВЕРШЕНИЯ ВТОРОГО УРОВНЯ':'ВЕРНИСЬ К МАРЕ ЗА СВЕТОВЫМ ИМПУЛЬСОМ';}
+function hallObjective(){return level3Complete?'ЗАЛ МАРЫ • ПЕРВАЯ ГЛАВА ЗАВЕРШЕНА • ВСЕ ПОРТАЛЫ ОТКЛЮЧЕНЫ':level2Complete&&!lightUnlocked?'ЗАЛ МАРЫ • ВТОРОЙ ПОРТАЛ ОТКЛЮЧЁН • ПОЛУЧИ СВЕТОВОЙ ИМПУЛЬС У МАРЫ':level1Complete&&!magnetUnlocked?'ЗАЛ МАРЫ • ПОЛУЧИ МАГНИТ У МАРЫ':'ЗАЛ МАРЫ • ПОДОЙДИ К МАРЕ ИЛИ ВЫБЕРИ ПОРТАЛ';}
 function tryEnterPortal(n){const ps=portalState(n);
  if(ps==='off'){showToast(n===3?'ТРЕТИЙ ПОРТАЛ ОТКЛЮЧЁН: ТЕАТР ПРОЙДЕН, ЕГО СВЕТ УГАС.':n===2?'ВТОРОЙ ПОРТАЛ ОТКЛЮЧЁН: ЗАМОК ПРОЙДЕН, ЕГО СВЕТ УГАС.':'ПЕРВЫЙ ПОРТАЛ ОТКЛЮЧЁН: ЕГО СВЕТ УГАС, КОГДА ОТКРЫЛСЯ ВТОРОЙ.');tone(90,.3,'sawtooth',.04,60);return false;}
- if(n===1&&!echoUnlocked){showToast('СНАЧАЛА ПОДОЙДИ К БИРС И ПОЛУЧИ ЭХО.');return false;}
- if(ps==='sealed'){showToast(n===2?(!level1Complete?'ПОРТАЛ ЗАПЕЧАТАН. ПРОЙДИ ПЕРВЫЙ УРОВЕНЬ.':'ПОЛУЧИ МАГНИТ У БИРС.'):(!level2Complete?'ПОРТАЛ ЗАПЕЧАТАН. ПРОЙДИ ВТОРОЙ УРОВЕНЬ.':'ПОЛУЧИ СВЕТОВОЙ ИМПУЛЬС У БИРС.'));return false;}
+ if(n===1&&!echoUnlocked){showToast('СНАЧАЛА ПОДОЙДИ К МАРЕ И ПОЛУЧИ ЭХО.');return false;}
+ if(ps==='sealed'){showToast(n===2?(!level1Complete?'ПОРТАЛ ЗАПЕЧАТАН. ПРОЙДИ ПЕРВЫЙ УРОВЕНЬ.':'ПОЛУЧИ МАГНИТ У МАРЫ.'):(!level2Complete?'ПОРТАЛ ЗАПЕЧАТАН. ПРОЙДИ ВТОРОЙ УРОВЕНЬ.':'ПОЛУЧИ СВЕТОВОЙ ИМПУЛЬС У МАРЫ.'));return false;}
  replayMode=false;equipped=[];startLevel(n);loopStart();return true;}
 /* ---------- abilities ---------- */
 function abilityList(){const all=[];if(echoUnlocked)all.push('echo');if(magnetUnlocked)all.push('magnet');if(lightUnlocked)all.push('light');return replayMode?all.filter(a=>equipped.indexOf(a)>=0):all;}
@@ -1127,13 +1277,13 @@ function refreshAbilityUI(){const info=$('abilityInfo'),sw=$('abilitySwitch'),us
  use.textContent=ability==='echo'?'ЭХО-ИМПУЛЬС':ability==='magnet'?'МАГНИТ':'СВЕТ-ИМПУЛЬС';use.dataset.base=use.textContent;sw.disabled=L.length<2;use.disabled=false;}
 function cdOf(a){return a==='echo'?echoCooldown:a==='magnet'?magnetCooldown:lightCooldown;}
 function abilityCdUI(){const use=$('abilityUse');if(!use||use.disabled)return;const rem=cdOf(ability)-gnow();const t=rem>0?abName(ability)+' · '+Math.ceil(rem/1000)+'с':(use.dataset.base||use.textContent);if(use.textContent!==t)use.textContent=t;use.classList.toggle('cooling',rem>0);}
-function switchAbility(){const L=abilityList();if(!echoUnlocked&&!magnetUnlocked&&!lightUnlocked){showToast('СНАЧАЛА ПОЛУЧИ СПОСОБНОСТЬ У БИРС.');return;}if(L.length<2){refreshAbilityUI();return;}ability=L[(L.indexOf(ability)+1)%L.length];refreshAbilityUI();abilityCdUI();}
+function switchAbility(){const L=abilityList();if(!echoUnlocked&&!magnetUnlocked&&!lightUnlocked){showToast('СНАЧАЛА ПОЛУЧИ СПОСОБНОСТЬ У МАРЫ.');return;}if(L.length<2){refreshAbilityUI();return;}ability=L[(L.indexOf(ability)+1)%L.length];refreshAbilityUI();abilityCdUI();}
 function useAbility(){
  if(scene!=='game'||(stage!=='maze'&&stage!=='hill')||dead)return;
  if(abilityList().indexOf(ability)<0){showToast('ЭТА СПОСОБНОСТЬ НЕ ВЫБРАНА ДЛЯ УРОВНЯ.');return;}
  const now=gnow();
  if(ability==='echo'){
-  if(!echoUnlocked){showToast('ЭХО ЕЩЁ НЕ ПОЛУЧЕНО. ПОГОВОРИ С БИРС.');return;}
+  if(!echoUnlocked){showToast('ЭХО ЕЩЁ НЕ ПОЛУЧЕНО. ПОГОВОРИ С МАРОЙ.');return;}
   if(now<echoCooldown){showToast('ЭХО ПЕРЕЗАРЯЖАЕТСЯ');return;}
   let hit=false;
   for(const e of enemies){if(Math.hypot(e.x-player.x,e.y-player.y)<4.0){e.stun=4.2;hit=true;}}
@@ -1143,13 +1293,13 @@ function useAbility(){
   if(hit){echoSafeUntil=now+1400;tone(420,.35,'sine',.06,1100);tone(920,.22,'sine',.035,520);showToast(level===3?'ЭХО-ИМПУЛЬС! КУКЛЫ ОГЛУШЕНЫ!':level===2?'ЭХО-ИМПУЛЬС! РЫЦАРИ ОГЛУШЕНЫ!':'ЭХО-ИМПУЛЬС! МАРТЫШКИ ОГЛУШЕНЫ!');}
   else{tone(180,.15,'sine',.025,100);showToast('ВРАГИ СЛИШКОМ ДАЛЕКО!');}
  }else if(ability==='magnet'){
-  if(!magnetUnlocked||!level1Complete){showToast('МАГНИТ ЕЩЁ НЕ ПОЛУЧЕН У БИРС.');return;}
+  if(!magnetUnlocked||!level1Complete){showToast('МАГНИТ ЕЩЁ НЕ ПОЛУЧЕН У МАРЫ.');return;}
   if(now<magnetCooldown){showToast('МАГНИТ ПЕРЕЗАРЯЖАЕТСЯ');return;}
   magnetUntil=now+3200;magnetCooldown=now+12000;
   tone(210,.35,'sawtooth',.06,920);tone(920,.45,'sine',.045,180);
   showToast('МАГНИТ АКТИВИРОВАН! ПРЕДМЕТЫ ПРИТЯГИВАЮТСЯ ДАЖЕ СКВОЗЬ СТЕНЫ!');
  }else{
-  if(!lightUnlocked){showToast('СВЕТОВОЙ ИМПУЛЬС ЕЩЁ НЕ ПОЛУЧЕН У БИРС.');return;}
+  if(!lightUnlocked){showToast('СВЕТОВОЙ ИМПУЛЬС ЕЩЁ НЕ ПОЛУЧЕН У МАРЫ.');return;}
   if(now<lightCooldown){showToast('СВЕТОВОЙ ИМПУЛЬС ПЕРЕЗАРЯЖАЕТСЯ: '+Math.ceil((lightCooldown-now)/1000)+'с');return;}
   lightCooldown=now+18000;lightPulseStart=now;let hit=0,slowed=false;
   for(const e of enemies){if(Math.hypot(e.x-player.x,e.y-player.y)<5.2){e.stun=5;hit++;}}
@@ -1170,7 +1320,7 @@ function showMainMenu(openR){stopScare();cancelAnimationFrame(raf);stopMusic();s
  for(const id of ['end','hud','objective','map','controls','abilityHud','tabletToggle','bierceGet','portalEnter','cutscene'])$(id).classList.add('hidden');
  $('menu').classList.remove('hidden');startMenuMusic();menuStart();if(openR)openReplay();}
 /* ---------- replay screen ---------- */
-const RP_LEVELS=[{n:1,name:'УРОВЕНЬ 1 — МАГАЗИН ИГРУШЕК',sub:'Обезьяны',type:'monkey',need:'Получи Эхо у Бирс'},{n:2,name:'УРОВЕНЬ 2 — ЗАМОК',sub:'Рыцари',type:'knight',need:'Пройди 1 уровень и получи Магнит у Бирс'},{n:3,name:'УРОВЕНЬ 3 — ЗАБРОШЕННЫЙ ТЕАТР',sub:'Куклы',type:'puppet',need:'Пройди 2 уровень и получи Световой импульс у Бирс'}];
+const RP_LEVELS=[{n:1,name:'УРОВЕНЬ 1 — МАГАЗИН ИГРУШЕК',sub:'Обезьяны',type:'monkey',need:'Получи Эхо у Мары'},{n:2,name:'УРОВЕНЬ 2 — ЗАМОК',sub:'Рыцари',type:'knight',need:'Пройди 1 уровень и получи Магнит у Мары'},{n:3,name:'УРОВЕНЬ 3 — ЗАБРОШЕННЫЙ ТЕАТР',sub:'Куклы',type:'puppet',need:'Пройди 2 уровень и получи Световой импульс у Мары'}];
 const RP_ABIL=[{id:'echo',name:'ЭХО',desc:'Оглушает врагов рядом. Перезарядка 15 с.'},{id:'magnet',name:'МАГНИТ',desc:'Притягивает руны и кристаллы сквозь стены. Перезарядка 12 с.'},{id:'light',name:'СВЕТОВОЙ ИМПУЛЬС',desc:'Оглушает врагов, оживляет механизмы, проявляет знаки; босса лишь замедляет. Перезарядка 18 с.'}];
 let rpSel=[],rpLevel=0;
 function levelStatus(n){if(n===1)return level1Complete?'done':echoUnlocked?'open':'locked';if(n===2)return level2Complete?'done':(level1Complete&&magnetUnlocked)?'open':'locked';return level3Complete?'done':(level2Complete&&lightUnlocked)?'open':'locked';}
@@ -1197,7 +1347,7 @@ function rpChoose(n){rpLevel=n;const any=RP_ABIL.filter(a=>abilityOwned(a.id));r
  $('rpAbilTitle').textContent=RP_LEVELS[n-1].name+' • ВЫБОР СПОСОБНОСТЕЙ';rpRenderAbil();}
 function rpRenderAbil(){const box=$('rpAbilList');box.innerHTML='';
  for(const a of RP_ABIL){const own=abilityOwned(a.id),on=rpSel.indexOf(a.id)>=0,b=document.createElement('button');b.type='button';b.className='rp-ab '+(own?(on?'on':'off'):'locked');b.disabled=!own;b.dataset.ab=a.id;
-  b.innerHTML='<span class="rp-abn"></span><span class="rp-abd"></span>';b.querySelector('.rp-abn').textContent=(own?(on?'✓ ':'○ '):'🔒 ')+a.name;b.querySelector('.rp-abd').textContent=own?a.desc:'Недоступно: ещё не получено у Бирс';
+  b.innerHTML='<span class="rp-abn"></span><span class="rp-abd"></span>';b.querySelector('.rp-abn').textContent=(own?(on?'✓ ':'○ '):'🔒 ')+a.name;b.querySelector('.rp-abd').textContent=own?a.desc:'Недоступно: ещё не получено у Мары';
   b.addEventListener('click',()=>{const i=rpSel.indexOf(a.id);if(i>=0)rpSel.splice(i,1);else rpSel.push(a.id);rpRenderAbil();});box.appendChild(b);}
  $('rpMsg').textContent=rpSel.length?'Выбрано: '+rpSel.map(abName).join(', ')+'. В игре переключайся кнопкой «СМЕНИТЬ» или Q.':'Ни одна способность не выбрана — уровень пройдёт без них.';}
 function startReplay(){const n=rpLevel;if(levelStatus(n)==='locked')return;replayMode=true;equipped=rpSel.slice();$('replayScreen').classList.add('hidden');$('menu').classList.add('hidden');audio();stopMusic();ability=equipped[0]||ability;startLevel(n);loopStart();}
