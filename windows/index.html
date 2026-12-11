@@ -576,9 +576,9 @@ function renderReal3D(){
  if(echoUnlocked&&gnow()<echoUntil){const t=Math.max(0,Math.min(1,(gnow()-echoPulseStart)/650));glRing(v,player.x,.025,player.y,Math.max(.25,t*7),.055,[.20*(1-t),.78*(1-t),.95*(1-t)]);}
  gl.bindBuffer(gl.ARRAY_BUFFER,glBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(v),gl.DYNAMIC_DRAW);const stride=36;gl.enableVertexAttribArray(glLocations.p);gl.vertexAttribPointer(glLocations.p,3,gl.FLOAT,false,stride,0);gl.enableVertexAttribArray(glLocations.c);gl.vertexAttribPointer(glLocations.c,3,gl.FLOAT,false,stride,12);gl.enableVertexAttribArray(glLocations.n);gl.vertexAttribPointer(glLocations.n,3,gl.FLOAT,false,stride,24);gl.drawArrays(gl.TRIANGLES,0,v.length/9);
 }
-function renderReal3D(){game3d.render();}
-function glResize(){game3d.resize();}
-try{game3d.init();}catch(e){console.error(e);$('webglError').textContent='Не удалось запустить Three.js: '+e.message;$('webglError').classList.remove('hidden');}
+function renderReal3D(){if(window.game3d)window.game3d.render();}
+function glResize(){if(window.game3d)window.game3d.resize();}
+try{if(!window.game3d)throw new Error('Библиотека Three.js не загружена.');window.game3d.init();}catch(e){console.error(e);$('webglError').textContent='Не удалось запустить Three.js: '+e.message;$('webglError').classList.remove('hidden');}
 addEventListener('resize',resize);resize();addEventListener('orientationchange',()=>{if(deviceMode==='mobile'&&innerWidth>innerHeight)$('orientationWarning').classList.add('hidden');});
 function audio(){if(!audioCtx){let AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC();}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();}
 function tone(f,d=.25,type='sine',vol=.035,end=null){if(!audioCtx)return;let o=audioCtx.createOscillator(),g=audioCtx.createGain(),n=audioCtx.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);if(end)o.frequency.exponentialRampToValueAtTime(Math.max(20,end),n+d);g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(vol,n+.02);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(audioCtx.destination);o.start(n);o.stop(n+d+.02);}
