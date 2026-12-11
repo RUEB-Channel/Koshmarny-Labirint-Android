@@ -7,6 +7,7 @@
   "scripts": {
     "start": "electron .",
     "bundle-three": "esbuild three-entry.js --bundle --format=iife --minify --outfile=three.bundle.js",
+    "build-android-html": "node build-android-html.js",
     "build-win": "npm run bundle-three && electron-builder --win",
     "build-linux": "npm run bundle-three && electron-builder --linux",
     "build-mac": "npm run bundle-three && electron-builder --mac"

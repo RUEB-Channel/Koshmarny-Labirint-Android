@@ -341,6 +341,21 @@ body.pc-mode #rotateNotice,body.pc-mode #orientationWarning{display:none!importa
 #jumpscare3d{z-index:1000;background:transparent!important;animation:none!important;display:flex}
 #jumpscare3d.hidden{display:none!important}
 .scare-caption{position:absolute;left:5vw;right:5vw;bottom:7vh;text-align:center;color:#fff;font-size:clamp(20px,5vw,46px);font-weight:1000;letter-spacing:.08em;text-shadow:0 0 12px #f00,0 0 28px #f03}
+@media(max-width:760px) and (orientation:landscape){
+ html body #hud{left:50px!important;right:8px!important;gap:4px!important;max-width:calc(100vw - 58px)!important}
+ html body #hud .pill{max-width:calc(50vw - 38px)!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.15}
+ html body #tabletToggle{left:8px!important;top:calc(max(6px,env(safe-area-inset-top)) + 2px)!important;min-height:30px;padding:5px 7px!important;font-size:9px!important}
+ html body #objective{top:calc(max(6px,env(safe-area-inset-top)) + 40px)!important;width:min(58vw,460px)!important;max-width:calc(100vw - 24px)!important;padding:5px 8px!important;font-size:clamp(9px,2.2vw,11px)!important;line-height:1.2}
+ html body.mobile-mode #abilityHud{top:calc(max(6px,env(safe-area-inset-top)) + 40px)!important;right:8px!important;max-width:min(32vw,148px)!important}
+ html body.mobile-mode #abilityInfo{overflow-wrap:anywhere;line-height:1.2}
+}
+@media(max-width:420px) and (orientation:portrait){
+ #deviceSelect{padding:12px}
+ #deviceSelect .device-card{padding:20px 14px}
+ #deviceSelect .device-card h1{font-size:clamp(23px,7vw,34px);line-height:1.1}
+ #deviceSelect .device-card p{font-size:13px;line-height:1.35}
+ #deviceSelect .device-card .menu-button{white-space:normal;line-height:1.2;padding:11px 12px!important}
+}
 </style></head><body>
 <canvas id="glView" aria-label="Игровой 3D-мир"></canvas>
 <div id="webglError" class="hidden">Для запуска 3D-версии требуется поддержка WebGL.</div>

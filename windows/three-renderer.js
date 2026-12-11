@@ -25,6 +25,10 @@
   const keyLight = new THREE.DirectionalLight(0xc9bdcf, 1.15);
   keyLight.position.set(-5, 9, 4);
   const flashlight = new THREE.SpotLight(0xffe6bc, 3.2, 10, Math.PI / 7, 0.7, 1.5);
+  let flashlightNextFlicker = performance.now() + 6500;
+  let flashlightFlickerStart = 0;
+  let flashlightFlickerUntil = 0;
+  let flashlightDarkUntil = 0;
   scene3d.add(ambient, keyLight, flashlight, flashlight.target);
 
   const materialCache = new Map();
@@ -548,7 +552,18 @@
     camera.lookAt(player.x + direction.x, 1.58 + direction.y, player.y + direction.z);
     flashlight.position.copy(camera.position);
     flashlight.target.position.copy(camera.position).add(direction);
-    flashlight.intensity = lightPulseStart && gnow() - lightPulseStart < 950 ? 5.2 : 3.2;
+    const time = gnow();
+    if ((scene === 'game' || scene === 'hall') && time >= flashlightNextFlicker) {
+      flashlightFlickerStart = time;
+      flashlightFlickerUntil = time + 420 + Math.random() * 650;
+      flashlightDarkUntil = Math.random() < 0.35 ? time + 180 + Math.random() * 420 : 0;
+      flashlightNextFlicker = time + 5000 + Math.random() * 8500;
+    }
+    const flickering = time < flashlightFlickerUntil;
+    const blinkOff = flickering && Math.floor((time - flashlightFlickerStart) / 85) % 3 === 1;
+    flashlight.intensity = time < flashlightDarkUntil || blinkOff
+      ? 0.04
+      : lightPulseStart && time - lightPulseStart < 950 ? 5.2 : 3.2;
     scene3d.fog = new THREE.Fog(0x09070d, level === 3 ? 5 : 6, level === 3 ? 14 : 18);
     scene3d.background = new THREE.Color(stage === 'hill' ? 0x111c18 : level === 3 ? 0x13080d : 0x09070d);
     if (!$('jumpscare3d').classList.contains('hidden') && scareModel) {
